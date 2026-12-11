@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>{{ number }} at {{ journal_name }} now has the {{ reviews }} reviews the journal asks for. You can close the round and move to a decision when you are ready; the round stays open until you do.</p>
+{% endblock %}
+{% block reason %}you are a handling editor of this manuscript.{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>The editor has made a decision on “{{ title }}”, which you reviewed for {{ journal_name }}: {{ decision }}.</p>
+<p>Thank you for your review.</p>
+{% endblock %}
+{% block reason %}you reviewed a manuscript for {{ journal_name }}.{% endblock %}

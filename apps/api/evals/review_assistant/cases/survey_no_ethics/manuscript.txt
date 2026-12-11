@@ -1,0 +1,19 @@
+Attitudes of Secondary-School Teachers Towards Generative AI in the Classroom
+
+Abstract
+We surveyed 340 secondary-school teachers about their use of and attitudes towards generative AI tools. Most respondents reported occasional use, and attitudes were more positive among younger teachers.
+
+Introduction
+Generative AI tools became widely available to teachers in 2023. Little is known about how teachers in our region use them.
+
+Methods
+An online questionnaire was distributed through two teachers' mailing lists. The questionnaire collected age, subject taught, school name and free-text descriptions of classroom incidents involving students. Responses were collected over three weeks. We report descriptive statistics and a linear regression of attitude score on age.
+
+Results
+Of 340 respondents, 61% reported using a generative AI tool at least once a month. Attitude scores decreased by 0.3 points per decade of age (p = 0.01).
+
+Discussion
+Younger teachers were more positive towards generative AI. The sample was self-selected through mailing lists and may over-represent teachers interested in technology.
+
+Conclusion
+Generative AI use is already common among secondary-school teachers, and age is associated with attitude.

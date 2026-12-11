@@ -1,0 +1,4 @@
+{% extends "base.txt" %}
+{% block content %}{{ body }}
+{% endblock %}
+{% block reason %}you are an author of {{ number }}, "{{ title }}", in {{ journal_name }}.{% endblock %}

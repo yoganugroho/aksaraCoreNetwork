@@ -1,0 +1,13 @@
+Dear {{ author_name }},
+
+Thank you for submitting {{ number }}, “{{ title }}”, to {{ journal_name }}. The reviewers see merit in the work but raise substantial points, and I would like you to revise the manuscript to address them.
+
+Two points matter most. Reviewer 1 notes that without control boulders outside the forest the effect of the canopy can't be told apart from aspect, and asks you to add controls or temper the claims. Reviewer 2 asks for a mixed model with plot as a random effect, since several boulders share a plot, and finds Figure 2 hard to read.
+
+{{ reviews_block }}
+
+Please submit your revised manuscript by {{ due_date }}, together with a response to the reviewers that explains how you addressed each comment. The revised manuscript may be sent out for review again.
+
+Yours sincerely,
+{{ editor_name }}
+{{ journal_name }}

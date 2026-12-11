@@ -1,0 +1,10 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+"{{ title }}" was not submitted to {{ journal_name }}: {{ coauthor_name }} did not confirm being an author.{% if reason %}
+
+Reason: {{ reason }}{% endif %}
+
+The draft is open again in {{ site_name }}. Change the author list if needed, then submit again.
+{% endblock %}
+{% block reason %}you submitted this manuscript.{% endblock %}

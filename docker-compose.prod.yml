@@ -1,0 +1,225 @@
+# Production. Self-contained: the infra services extend docker-compose.yml.
+#
+# Dokploy: Compose Path = ./docker-compose.prod.yml (see docs/deploy-dokploy.md).
+# By hand:  docker compose -f docker-compose.prod.yml up -d
+# The older two-file form (-f docker-compose.yml -f docker-compose.prod.yml)
+# gives the same result.
+#
+# Naming files explicitly skips docker-compose.override.yml, so Postgres,
+# Redis and SeaweedFS publish no host ports.
+# REDIS_URL must include the password: redis://:${REDIS_PASSWORD}@redis:6379/0
+# The one-shot `migrate` service applies database migrations on every deploy
+# (and seeds the sample data on a demo instance).
+#
+# Routing: either Dokploy's Domains tab (Traefik), or a Cloudflare tunnel
+# (cloudflared, on dokploy-network) that dials the containers by name:
+# DOMAIN -> http://aksara_web:3000, API_DOMAIN -> http://aksara_api:8000.
+# Keep these container names: tunnels point at them. Use a single-level
+# API_DOMAIN (acnetwork-api.example.org, not api.acnetwork.example.org):
+# Cloudflare's free certificate covers one level below the zone.
+
+# Shared by the api, worker and beat services, so they can't drift apart.
+x-api-environment: &api-env
+  DATABASE_URL: ${DATABASE_URL}
+  # Alembic and the Celery tasks use the sync driver (postgresql://...)
+  DATABASE_URL_SYNC: ${DATABASE_URL_SYNC:?DATABASE_URL_SYNC must be set}
+  REDIS_URL: ${REDIS_URL}
+  STORAGE_ENDPOINT: ${STORAGE_ENDPOINT}
+  STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
+  STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY}
+  STORAGE_BUCKET: ${STORAGE_BUCKET}
+  STORAGE_USE_SSL: "true"
+  SECRET_KEY: ${SECRET_KEY}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+  # The browser calls the API from the web origin; the default is localhost.
+  CORS_ORIGINS: '["https://${DOMAIN:?DOMAIN must be set}"]'
+  # Email. Empty SMTP_HOST = email disabled (see .env.example).
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+  MAIL_FROM: ${MAIL_FROM:-}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Aksara Core Network}
+  # Base for every link in an email
+  PUBLIC_WEB_URL: https://${DOMAIN:?DOMAIN must be set}
+  # Local models (Ollama): see docs/self-hosting.md
+  FEATURE_LOCAL_LLM: ${FEATURE_LOCAL_LLM:-false}
+  AI_BASE_URL_ALLOWLIST: ${AI_BASE_URL_ALLOWLIST:-[]}
+  # ORCID linking: see docs/self-hosting.md
+  FEATURE_ORCID_AUTH: ${FEATURE_ORCID_AUTH:-false}
+  FEATURE_REVIEWER_POOL: ${FEATURE_REVIEWER_POOL:-false}
+  # Demo mode: public demo instances only, never a real deployment
+  # (docs/design/demo-mode.md §7). The API refuses it together with DOI
+  # registration, the reviewer pool, ORCID or production Crossref.
+  FEATURE_DEMO_MODE: ${FEATURE_DEMO_MODE:-false}
+  DEMO_AUTO_RESET: ${DEMO_AUTO_RESET:-false}
+  ORCID_CLIENT_ID: ${ORCID_CLIENT_ID:-}
+  ORCID_CLIENT_SECRET: ${ORCID_CLIENT_SECRET:-}
+  ORCID_BASE_URL: ${ORCID_BASE_URL:-https://orcid.org}
+  ORCID_REDIRECT_URI: https://${API_DOMAIN:?API_DOMAIN must be set}/auth/orcid/callback
+  # Feature flags and indexing (see .env.example); defaults match app/core/config.py
+  FEATURE_AI_REVIEWER: ${FEATURE_AI_REVIEWER:-true}
+  FEATURE_JATS_EXPORT: ${FEATURE_JATS_EXPORT:-false}
+  FEATURE_DOI_REGISTRATION: ${FEATURE_DOI_REGISTRATION:-false}
+  FEATURE_OAI_PMH: ${FEATURE_OAI_PMH:-true}
+  FEATURE_OJS_IMPORTER: ${FEATURE_OJS_IMPORTER:-false}
+  OAI_REPOSITORY_NAME: ${OAI_REPOSITORY_NAME:-Aksara Core Network}
+  OAI_ADMIN_EMAIL: ${OAI_ADMIN_EMAIL:-}
+  # Test system by default; https://doi.crossref.org registers real DOIs
+  CROSSREF_BASE_URL: ${CROSSREF_BASE_URL:-https://test.crossref.org}
+  DOAJ_BASE_URL: ${DOAJ_BASE_URL:-https://doaj.org}
+
+services:
+  postgres:
+    extends:
+      file: docker-compose.yml
+      service: postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    restart: always
+    networks:
+      - default
+      - dokploy-network
+
+  redis:
+    extends:
+      file: docker-compose.yml
+      service: redis
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+      REDISCLI_AUTH: ${REDIS_PASSWORD}  # lets the healthcheck's redis-cli authenticate
+    restart: always
+    networks:
+      - default
+      - dokploy-network
+
+  seaweedfs:
+    extends:
+      file: docker-compose.yml
+      service: seaweedfs
+    environment:
+      AWS_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY:?STORAGE_ACCESS_KEY must be set}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY:?STORAGE_SECRET_KEY must be set}
+    restart: always
+    networks:
+      - default
+      - dokploy-network
+
+  seaweedfs_init:
+    extends:
+      file: docker-compose.yml
+      service: seaweedfs_init
+
+  # Applies the database migrations on every deploy, then exits. The api,
+  # worker and beat start only after it succeeds.
+  migrate:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    # seed_demo does nothing unless FEATURE_DEMO_MODE is on
+    command: ["sh", "-c", "python -m alembic upgrade head && python -m app.cli.seed_demo"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    environment: *api-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: aksara_api
+    restart: always
+    networks:
+      - default
+      - dokploy-network
+    environment: *api-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+
+  # Celery: AI reviews, email delivery and event handlers. Same image and settings as the API;
+  # it only dials Postgres and Redis, so it stays off dokploy-network.
+  worker:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app
+      - worker
+      - -Q
+      - ai,notifications,events,files,indexing,imports
+      - --loglevel=info
+      - --concurrency=2
+    # The image's healthcheck asks for the API on :8000, which a worker never serves.
+    healthcheck:
+      disable: true
+    restart: always
+    environment: *api-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+
+  # Celery beat: the event outbox sweep (every minute) and cleanup (daily).
+  # Exactly one instance; it only queues tasks, the worker runs them.
+  beat:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app
+      - beat
+      # The image's user can't write to /app; the schedule state is disposable.
+      - --schedule=/tmp/celerybeat-schedule
+      - --loglevel=info
+    healthcheck:
+      disable: true
+    restart: always
+    environment: *api-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+      args:
+        # Inlined into the client bundle at build time (runtime env is ignored)
+        NEXT_PUBLIC_API_URL: https://${API_DOMAIN:?API_DOMAIN must be set}
+        # Presigned PDF URLs point here; the CSP must allow it in frame-src
+        NEXT_PUBLIC_STORAGE_URL: ${STORAGE_ENDPOINT}
+        # Journal custom domains link back here (SPEC-journal-setup R10)
+        NEXT_PUBLIC_APP_URL: https://${DOMAIN:?DOMAIN must be set}
+    container_name: aksara_web
+    restart: always
+    networks:
+      - default
+      - dokploy-network
+
+networks:
+  default:
+    name: aksara_default
+  dokploy-network:
+    external: true
+
+volumes:
+  postgres_data:
+  redis_data:
+  seaweedfs_data:

@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>The author of “{{ title }}” ({{ number }}) {{ answer }}.</p>
+{% endblock %}
+{% block reason %}you handle a manuscript in production at {{ journal_name }}.{% endblock %}

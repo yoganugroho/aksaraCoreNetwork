@@ -1,0 +1,9 @@
+allowBuilds:
+  sharp: true
+  unrs-resolver: true
+  # next-intl's message extraction (unused here) pulls these in; both ship
+  # prebuilt binaries as optional dependencies, so their fallback scripts
+  # (build from source, re-check the binary) aren't needed. Denied explicitly
+  # because newer pnpm fails the install on any unlisted build script.
+  '@parcel/watcher': false
+  '@swc/core': false

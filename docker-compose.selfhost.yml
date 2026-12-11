@@ -1,0 +1,41 @@
+# Self-hosting on a plain server, without Dokploy or a Cloudflare tunnel.
+# Adds a Caddy reverse proxy with automatic HTTPS on ports 80 and 443.
+# scripts/install.sh runs it; by hand:
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.selfhost.yml up -d
+#
+# See docs/self-hosting.md.
+
+services:
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN must be set}
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN must be set}
+      STORAGE_DOMAIN: ${STORAGE_DOMAIN:?STORAGE_DOMAIN must be set}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data   # certificates: keep this volume
+    networks:
+      default:
+        aliases:
+          # The API and worker call storage by its public name
+          # (STORAGE_ENDPOINT); this keeps that traffic inside Docker.
+          - ${STORAGE_DOMAIN}
+    depends_on:
+      - web
+      - api
+      - seaweedfs
+
+networks:
+  # docker-compose.prod.yml attaches the app to Dokploy's external network.
+  # Here it becomes an ordinary network that Compose creates.
+  dokploy-network:
+    external: false
+
+volumes:
+  caddy_data:

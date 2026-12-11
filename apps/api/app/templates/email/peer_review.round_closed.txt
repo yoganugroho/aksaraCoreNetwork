@@ -1,0 +1,8 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+The editor has closed a review round at {{ journal_name }} for a manuscript you accepted to review, before your review came in. You don't need to send it any more.
+
+Thank you for your time.
+{% endblock %}
+{% block reason %}you accepted an invitation to review for {{ journal_name }}.{% endblock %}

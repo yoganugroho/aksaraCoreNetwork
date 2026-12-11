@@ -1,0 +1,1 @@
+Your submission {{ number }} to {{ journal_name }}

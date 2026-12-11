@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>This is a test email from {{ site_name }}. If you can read it, email delivery works.</p>
+{% endblock %}
+{% block reason %}an administrator sent a test email to this address.{% endblock %}

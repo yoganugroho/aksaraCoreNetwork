@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>{{ editor_name }}, the handling editor of {{ number }} at {{ journal_name }}, recommends this decision: {{ recommendation }}. You can read their note with the reviews on the manuscript's decision page in {{ site_name }}.</p>
+{% endblock %}
+{% block reason %}you are an editor-in-chief of this journal.{% endblock %}

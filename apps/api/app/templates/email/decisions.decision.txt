@@ -1,0 +1,6 @@
+{% extends "base.txt" %}
+{% block content %}{{ body }}
+{% if attachments %}
+The decision comes with {{ attachments }} attachment{{ "s" if attachments != 1 }}. You can download {{ "them" if attachments != 1 else "it" }} from your submission in {{ site_name }}.
+{% endif %}{% endblock %}
+{% block reason %}you are an author of {{ number }}, "{{ title }}", in {{ journal_name }}.{% endblock %}

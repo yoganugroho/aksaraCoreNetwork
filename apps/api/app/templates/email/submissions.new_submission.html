@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>{{ journal_name }} has a new {% if version_number > 1 %}version (version {{ version_number }}) of a {% endif %}submission: <strong>{{ number }}</strong>, “{{ title }}”.</p>
+<p>It is waiting in the journal's submissions in {{ site_name }}.</p>
+{% endblock %}
+{% block reason %}you are an editor-in-chief or manager of {{ journal_name }}.{% endblock %}

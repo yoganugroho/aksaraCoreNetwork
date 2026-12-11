@@ -1,0 +1,6 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+The {{ what }} of “{{ title }}” ({{ number }}) for {{ journal_name }} is still waiting for your answer.
+{% endblock %}
+{% block reason %}you are an author of a manuscript accepted by {{ journal_name }}.{% endblock %}

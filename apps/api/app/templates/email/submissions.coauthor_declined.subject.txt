@@ -1,0 +1,1 @@
+Your submission to {{ journal_name }} is back with you

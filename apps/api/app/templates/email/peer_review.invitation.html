@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>The editors of {{ journal_name }} would like you to review a manuscript:</p>
+<p><strong>“{{ title }}”</strong></p>
+<p>If you accept, you'll have {{ review_days }} days to send your review.</p>
+{% if editor_message %}<p>A note from the editor:<br>{{ editor_message }}</p>{% endif %}
+<p><a href="{{ respond_url }}">Read the abstract and accept or decline</a> (the link works for 7 days).</p>
+<p>You can accept without an account: you'll create one in the same step.</p>
+{% endblock %}
+{% block reason %}an editor of {{ journal_name }} invited this address to review.{% endblock %}

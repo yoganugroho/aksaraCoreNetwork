@@ -1,0 +1,8 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+The editor has made a decision on "{{ title }}", which you reviewed for {{ journal_name }}: {{ decision }}.
+
+Thank you for your review.
+{% endblock %}
+{% block reason %}you reviewed a manuscript for {{ journal_name }}.{% endblock %}

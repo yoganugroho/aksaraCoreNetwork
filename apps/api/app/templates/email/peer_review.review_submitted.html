@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>A reviewer has submitted their review of {{ number }} at {{ journal_name }}. You can read it with the manuscript's reviews in {{ site_name }}.</p>
+{% endblock %}
+{% block reason %}you are a handling editor of this manuscript.{% endblock %}

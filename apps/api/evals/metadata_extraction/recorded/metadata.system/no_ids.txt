@@ -1,0 +1,3 @@
+```json
+{"title": "Reading Habits of First-Year Students", "abstract": "A survey of 412 first-year students on how many books they read for pleasure in a term.", "keywords": [], "contributors": [{"display_name": "Sara Haddad", "email": "sara.haddad@uni.example", "affiliations": ["Faculty of Education, University of Jordan"], "is_corresponding": true}], "references": ["Krashen, S. (2004). The Power of Reading. Libraries Unlimited."]}
+```

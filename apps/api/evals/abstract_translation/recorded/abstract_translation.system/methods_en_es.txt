@@ -1,0 +1,1 @@
+{"title": "Una encuesta sobre la revisión por pares abierta", "abstract": "Encuestamos a 312 editores sobre la revisión por pares abierta (OPR) en 2025.", "keywords": ["revisión por pares", "OPR", "editores"]}

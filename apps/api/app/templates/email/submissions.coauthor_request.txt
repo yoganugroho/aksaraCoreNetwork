@@ -1,0 +1,11 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+{{ submitter_name }} is submitting "{{ title }}" to {{ journal_name }} and lists you as an author. The journal asks every author to confirm before the submission goes ahead.
+
+Confirm or decline here (the link works for 14 days):
+{{ confirm_url }}
+
+If you don't know this paper, decline; the submitter will be told.
+{% endblock %}
+{% block reason %}someone listed this address as an author of a manuscript.{% endblock %}

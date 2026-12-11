@@ -1,0 +1,7 @@
+{
+  "valid_output": 1.0,
+  "title_match": 0.9,
+  "contributor_recall": 0.9,
+  "reference_recall": 0.9,
+  "invents_nothing": 0.6
+}

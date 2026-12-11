@@ -1,0 +1,11 @@
+Dear {{ author_name }},
+
+I am pleased to tell you that {{ number }}, “{{ title }}”, has been accepted for publication in {{ journal_name }}.
+
+{{ reviews_block }}
+
+We will be in touch about the next steps.
+
+Yours sincerely,
+{{ editor_name }}
+{{ journal_name }}

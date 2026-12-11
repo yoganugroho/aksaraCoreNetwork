@@ -1,0 +1,11 @@
+Dear {{ author_name }},
+
+Thank you for submitting {{ number }}, “{{ title }}”, to {{ journal_name }}. The reviewers see merit in the work but raise substantial points, and I would like you to revise the manuscript to address them.
+
+{{ reviews_block }}
+
+Please submit your revised manuscript by {{ due_date }}, together with a response to the reviewers that explains how you addressed each comment. The revised manuscript may be sent out for review again.
+
+Yours sincerely,
+{{ editor_name }}
+{{ journal_name }}

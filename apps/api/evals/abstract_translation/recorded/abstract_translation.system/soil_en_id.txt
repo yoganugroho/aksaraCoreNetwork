@@ -1,0 +1,1 @@
+{"title": "Karbon tanah di bawah tanaman penutup", "abstract": "Kami mengukur karbon organik tanah di 24 petak selama 3 tahun. Tanaman penutup meningkatkan karbon sebesar 12% (p < 0,05).", "keywords": ["karbon organik tanah", "tanaman penutup", "tropis"]}

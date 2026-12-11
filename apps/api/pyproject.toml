@@ -1,0 +1,40 @@
+[project]
+name = "acnetwork-api"
+version = "0.1.0"
+description = "Aksara Core Network — AI-Native Journal Management System API"
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "C4", "SIM"]
+ignore = [
+    "E501",   # Line too long (handled by formatter)
+    "B008",   # FastAPI Depends() in function defaults is the intended pattern
+    "B904",   # Re-raise without 'from' is acceptable in retry/error propagation
+    "N806",   # SQLAlchemy sessionmaker variable name (Session) is conventional
+    "SIM102", # Nested if is clearer than 'and' in validation contexts
+    "SIM105", # try/except/pass is more explicit than contextlib.suppress
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = ["eval: eval sets for the AI assistants (run with make eval)"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+ignore_missing_imports = true
+
+[tool.coverage.run]
+# SQLAlchemy async runs DB calls in greenlets; without this, coverage stops
+# recording a coroutine after its first database await.
+concurrency = ["greenlet", "thread"]

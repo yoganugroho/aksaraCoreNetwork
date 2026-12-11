@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>{% if overdue %}The review you agreed to write for {{ journal_name }} was due on {{ due_date }}. If you need more time, reply to the editor so they can plan.{% else %}A reminder that the review you agreed to write for {{ journal_name }} is due on {{ due_date }}.{% endif %}</p>
+<p>Your review, with the manuscript, is under My reviews in {{ site_name }}.</p>
+{% endblock %}
+{% block reason %}you accepted an invitation to review for {{ journal_name }}.{% endblock %}

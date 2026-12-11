@@ -1,0 +1,1 @@
+New submission to {{ journal_name }}: {{ number }}

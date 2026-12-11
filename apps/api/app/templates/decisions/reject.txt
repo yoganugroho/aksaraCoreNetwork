@@ -1,0 +1,11 @@
+Dear {{ author_name }},
+
+Thank you for submitting {{ number }}, “{{ title }}”, to {{ journal_name }}. After considering the reviews, I am sorry to tell you that we cannot publish it.
+
+{{ reviews_block }}
+
+I hope the reviewers' comments are helpful, and thank you for considering {{ journal_name }}.
+
+Yours sincerely,
+{{ editor_name }}
+{{ journal_name }}

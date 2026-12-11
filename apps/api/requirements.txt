@@ -1,0 +1,65 @@
+# Web Framework
+fastapi==0.165.0
+uvicorn[standard]==0.31.1
+
+# Database
+sqlalchemy==2.0.36
+asyncpg==0.30.0
+psycopg2-binary==2.9.10  # For Alembic sync migrations
+alembic==1.13.3
+
+# Data Validation
+pydantic==2.9.2
+pydantic-settings==2.5.2
+
+# Authentication
+PyJWT==2.15.1
+passlib[bcrypt]==1.7.4
+bcrypt==4.2.0
+
+# Redis (token blacklist, Celery broker)
+redis==5.1.1
+
+# Task Queue
+celery==5.4.0
+
+# HTTP Client
+httpx==0.27.2
+
+# Email templates (HTML autoescaping)
+jinja2==3.1.6
+
+# File Storage (any S3-compatible store: SeaweedFS local, AWS S3 / R2 prod)
+boto3==1.35.36
+
+# PDF Processing (Phase 0.3+)
+pymupdf==1.24.11
+
+# Encryption (AI API keys at rest)
+cryptography==50.0.2
+
+# AI Providers
+openai==1.54.3
+anthropic==0.37.1
+
+# Dev / Testing
+pytest==9.2.0
+pytest-asyncio==1.5.0
+pytest-cov==7.1.0
+ruff==0.6.9
+httpx==0.27.2  # for AsyncClient in tests
+pydantic[email]==2.9.2  # EmailStr validation (email-validator)
+python-multipart==0.0.34  # file upload support (FastAPI File/UploadFile)
+
+# ReviewerIntel dependencies
+rank-bm25==0.2.2
+python-docx==1.2.0
+# Past issues imported from an XLSX sheet (sheet_import)
+openpyxl==3.1.5
+pgvector==0.4.2
+slowapi==0.1.10
+python-magic==0.4.27
+# Journal branding images: re-encoded to strip metadata (SPEC-journal-setup R7)
+pillow==13.0.0
+# OJS native XML import: entities and external references off (SPEC-ojs-import R7)
+defusedxml==0.7.1

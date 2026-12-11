@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>The proof of “{{ title }}” ({{ number }}) for {{ journal_name }} is ready. Please check it, then approve it or send corrections.</p>
+{% endblock %}
+{% block reason %}you are an author of a manuscript accepted by {{ journal_name }}.{% endblock %}

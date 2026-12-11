@@ -1,0 +1,19 @@
+A Brief Sleep-Hygiene Programme for First-Year University Students: A Randomised Controlled Trial
+
+Abstract
+We tested whether a four-week sleep-hygiene programme improves sleep quality in first-year students. In a two-arm randomised controlled trial with 212 participants, the programme reduced Pittsburgh Sleep Quality Index scores by 2.1 points compared with a waitlist control.
+
+Introduction
+Poor sleep is common among first-year students and is linked to lower academic performance. Brief behavioural programmes are cheap to deliver, but few have been tested in randomised trials.
+
+Methods
+We recruited 212 first-year students from one university and randomised them 1:1 using computer-generated blocks of four. Allocation was concealed from the recruiting researcher. The primary outcome was the Pittsburgh Sleep Quality Index at six weeks. The trial was preregistered before recruitment began. Analysis followed the intention-to-treat principle.
+
+Results
+Follow-up data were available for 196 of 212 participants (92%). The mean PSQI score fell by 2.1 points more in the programme arm than in the control arm (95% CI 1.3 to 2.9). No adverse events were reported.
+
+Discussion
+The programme produced a moderate improvement in self-reported sleep quality. Outcomes were self-reported and participants could not be blinded to their allocation, which may have inflated the effect.
+
+Conclusion
+A four-week sleep-hygiene programme improved self-reported sleep quality in first-year students over six weeks.

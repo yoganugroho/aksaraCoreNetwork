@@ -1,0 +1,18 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+The editors of {{ journal_name }} would like you to review a manuscript:
+
+"{{ title }}"
+
+If you accept, you'll have {{ review_days }} days to send your review.{% if editor_message %}
+
+A note from the editor:
+{{ editor_message }}{% endif %}
+
+Read the abstract and accept or decline here (the link works for 7 days):
+{{ respond_url }}
+
+You can accept without an account: you'll create one in the same step.
+{% endblock %}
+{% block reason %}an editor of {{ journal_name }} invited this address to review.{% endblock %}

@@ -1,0 +1,836 @@
+openapi: 3.1.0
+info:
+  title: Aksara Reviewer Network pool API
+  version: 0.1.0
+  summary: The API that Aksara Core Network's pool-connector calls, and the events ARN sends back.
+  description: |
+    Contract between `reviewer-pool` (this repo, spec `docs/specs/reviewer-pool.md`)
+    and `pool-connector` (Aksara Core Network, spec `docs/specs/pool-connector.md`).
+    Both sides test against this file: ARN as the server, Core's fake ARN as a stand-in.
+
+    **Auth.** Every call sends `Authorization: Bearer <key>`. A key belongs to one journal.
+    Every call acts on that journal only; another journal's job id is `404 not_found`.
+
+    **Money.** Amounts are integer USD cents. The install never sends or receives
+    payment details; the journal pays on ARN's own page (`pay_url`).
+
+    **Events.** ARN sends the events under `webhooks` to
+    `{install base URL}/pool/webhooks/{journal_id}`, and also keeps them for 30 days at
+    `GET /connections/me/events`. Delivery is at least once: dedupe by `id`.
+
+    **Signing.** Each webhook request carries three headers:
+    - `ARN-Event-Id`: the event id, the same as `id` in the body
+    - `ARN-Timestamp`: Unix time in seconds when ARN signed the request
+    - `ARN-Signature`: `v1=` followed by the lowercase hex HMAC-SHA256 of
+      `{ARN-Timestamp}.{raw request body}`, keyed with the journal's webhook secret
+      (the secret's UTF-8 bytes)
+
+    The install rejects with 401 a signature that doesn't match, or a timestamp more than
+    300 seconds from its own clock, and changes nothing. During a secret rotation ARN signs
+    with the new secret only. Example: secret `whsec_test`, timestamp `1763510400`,
+    body `{"id":"evt_1"}` signs the string `1763510400.{"id":"evt_1"}`, giving
+    `ARN-Signature: v1=623b1a665ae9eea734b4839f1faf7165a67404d4905ef0436c21b43d0f3d6603`.
+
+    **Errors.** Every error body is `Error`, with a stable `code`. Messages are for
+    people and may change.
+  license:
+    name: Proprietary
+servers:
+  - url: https://reviewer.aksara.science/api/v1
+security:
+  - installKey: []
+tags:
+  - name: connection
+  - name: jobs
+  - name: reviewers
+  - name: review
+  - name: events
+
+paths:
+  /ping:
+    get:
+      operationId: ping
+      tags: [connection]
+      summary: Check the key and return the journal it belongs to
+      responses:
+        '200':
+          description: The key works
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PingResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /fields:
+    get:
+      operationId: listFields
+      tags: [jobs]
+      summary: The fixed field list, with the fee floor and suggested range for each
+      responses:
+        '200':
+          description: Fields
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fields, floor_cents, addon_floor_cents]
+                properties:
+                  fields:
+                    type: array
+                    items: { $ref: '#/components/schemas/Field' }
+                  floor_cents: { type: integer, const: 2000 }
+                  addon_floor_cents: { type: integer, const: 1000 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /jobs:
+    post:
+      operationId: postJob
+      tags: [jobs]
+      summary: Post a job from the listing schema
+      description: |
+        Idempotent on `job_id`: the same body again returns 200 with the existing job;
+        a different body with the same `job_id` returns 409 `job_id_conflict`.
+        Any field not in `Listing` returns 422 `unknown_field`, with `field` naming it; it is
+        reported before any other error in the body. A fee under the floor is 422
+        `fee_below_floor`; anything else that breaks the schema is 422 `validation_error`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Listing' }
+      responses:
+        '201':
+          description: Job posted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '200':
+          description: The same job was already posted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /jobs/{job_id}:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      operationId: getJob
+      tags: [jobs]
+      summary: The job's current state, for reconciling after missed events
+      responses:
+        '200':
+          description: Job
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /jobs/{job_id}/applicants:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      operationId: listApplicants
+      tags: [jobs]
+      summary: Reviewers who applied, or accepted an invitation
+      responses:
+        '200':
+          description: Applicants, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [applicants]
+                properties:
+                  applicants:
+                    type: array
+                    items: { $ref: '#/components/schemas/Reviewer' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /reviewers/search:
+    get:
+      operationId: searchReviewers
+      tags: [reviewers]
+      summary: Approved reviewers ranked by topic overlap
+      parameters:
+        - name: topic
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 200 }
+        - name: field
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/FieldId' }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Results
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reviewers]
+                properties:
+                  reviewers:
+                    type: array
+                    items: { $ref: '#/components/schemas/Reviewer' }
+                  next_cursor: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /jobs/{job_id}/invite:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      operationId: inviteReviewer
+      tags: [jobs]
+      summary: Invite one pool reviewer to an open job
+      description: The reviewer accepts or declines on ARN. An acceptance arrives as `application.received`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewerRef' }
+      responses:
+        '202': { description: Invitation sent }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /jobs/{job_id}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      operationId: confirmApplicant
+      tags: [jobs]
+      summary: Confirm one applicant; the job then awaits funding
+      description: |
+        ARN reveals the journal's name to that reviewer, tells the other applicants the job
+        is filled, and asks the account holder to pay. Unfunded after 72 hours, the job
+        expires (`job.expired`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewerRef' }
+      responses:
+        '200':
+          description: Confirmed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /jobs/{job_id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      operationId: approveReview
+      tags: [review]
+      summary: Approve a review for payment
+      description: |
+        Round 1 releases 80% of the fee, round 2 the remaining 20%, and round 3 or later
+        the add-on fee for that round. Idempotent per (job, round).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [round]
+              properties:
+                round: { $ref: '#/components/schemas/Round' }
+                rating: { type: integer, minimum: 1, maximum: 5 }
+      responses:
+        '200':
+          description: Approved; payout scheduled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /jobs/{job_id}/revision-request:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      operationId: requestRevision
+      tags: [review]
+      summary: Ask for one revision of a round's review
+      description: Once per round. A second request for the same round returns 409 `revision_already_used`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [round, reason]
+              properties:
+                round: { $ref: '#/components/schemas/Round' }
+                reason: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200':
+          description: Recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /jobs/{job_id}/reject-review:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      operationId: rejectReview
+      tags: [review]
+      summary: Reject a round's revised review as still unusable
+      description: |
+        Allowed only after `revision-request` for the same round. Nothing is paid for the
+        round, the remaining fee is refunded, and the job ends (`job.cancelled` with
+        reason `review_rejected`). The reviewer can open a dispute.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [round, reason]
+              properties:
+                round: { $ref: '#/components/schemas/Round' }
+                reason: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200':
+          description: Rejected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /jobs/{job_id}/release-final:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      operationId: releaseFinal
+      tags: [review]
+      summary: The paper was decided with no revision; release the remaining 20%
+      description: Needs round 1 approved. Idempotent.
+      responses:
+        '200':
+          description: Released
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /jobs/{job_id}/addons:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      operationId: postAddon
+      tags: [jobs]
+      summary: Add a paid round 3 or later for the same reviewer
+      description: |
+        The account holder funds it on ARN before the reviewer starts; `job.funded` then
+        arrives with that `round`. Paid in full on approval.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [round, fee_cents, deadline_days]
+              properties:
+                round: { type: integer, minimum: 3 }
+                fee_cents: { type: integer, minimum: 1000 }
+                deadline_days: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: Add-on awaiting funding
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /jobs/{job_id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      operationId: cancelJob
+      tags: [jobs]
+      summary: Cancel a job, or re-post it
+      description: |
+        Before funding, the job closes. After funding, the held fee is refunded, or with
+        `repost: true` the listing reopens with the earlier applicants minus the reviewer
+        who failed, and the held fee carries over. Either way ARN sends `job.cancelled`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, enum: [late, abandoned, editor] }
+                repost: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Cancelled or re-posted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /connections/me/events:
+    get:
+      operationId: listEvents
+      tags: [events]
+      summary: The journal's event queue, for installs ARN can't reach
+      description: Events from the last 30 days after the cursor, oldest first. The same events are pushed as webhooks.
+      parameters:
+        - name: after
+          in: query
+          required: false
+          description: The last event id the install handled. Omitted, the oldest kept event comes first.
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+      responses:
+        '200':
+          description: Events
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events, has_more]
+                properties:
+                  events:
+                    type: array
+                    items: { $ref: '#/components/schemas/Event' }
+                  has_more: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+webhooks:
+  application.received:
+    post:
+      operationId: onApplicationReceived
+      summary: A reviewer applied, or accepted an invitation
+      parameters: &signingHeaders
+        - { name: ARN-Event-Id, in: header, required: true, schema: { type: string } }
+        - { name: ARN-Timestamp, in: header, required: true, schema: { type: integer } }
+        - { name: ARN-Signature, in: header, required: true, schema: { type: string, pattern: '^v1=[0-9a-f]{64}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApplicationReceived' }
+      responses: &webhookResponses
+        '200': { description: Handled, or already handled }
+        '401': { description: Bad signature or timestamp; ARN does not retry with the same signature }
+  job.funded:
+    post:
+      operationId: onJobFunded
+      summary: The journal paid; invite the reviewer now
+      parameters: *signingHeaders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobFunded' }
+      responses: *webhookResponses
+  job.expired:
+    post:
+      operationId: onJobExpired
+      summary: Not funded within 72 hours of confirmation
+      parameters: *signingHeaders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobExpired' }
+      responses: *webhookResponses
+  job.cancelled:
+    post:
+      operationId: onJobCancelled
+      summary: The job was cancelled, refunded or re-posted
+      parameters: *signingHeaders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobCancelled' }
+      responses: *webhookResponses
+  payout.sent:
+    post:
+      operationId: onPayoutSent
+      summary: A round's payout reached PayPal
+      parameters: *signingHeaders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayoutSent' }
+      responses: *webhookResponses
+  dispute.opened:
+    post:
+      operationId: onDisputeOpened
+      summary: A dispute froze the job's payouts
+      parameters: *signingHeaders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DisputeOpened' }
+      responses: *webhookResponses
+
+components:
+  securitySchemes:
+    installKey:
+      type: http
+      scheme: bearer
+      description: The journal's key from its ARN account. Revocable; a rotated key stays valid for 24 hours.
+
+  parameters:
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/JobId' }
+
+  responses:
+    Unauthorized:
+      description: Missing, unknown or revoked key (`unauthorized`, `key_revoked`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: No such job for this journal (`not_found`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: The job's state doesn't allow this (`invalid_state`, `job_id_conflict`, `already_invited`, `not_an_applicant`, `revision_already_used`, `round_not_open`, `dispute_open`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Invalid:
+      description: The body breaks the schema (`validation_error`, `fee_below_floor`, `unknown_field`)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: Too many calls for this key (`rate_limited`)
+      headers:
+        Retry-After:
+          schema: { type: integer }
+          description: Seconds to wait
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    JobId:
+      type: string
+      format: uuid
+      description: Made by the install when posting, and used by both sides from then on.
+    FieldId:
+      type: string
+      description: An id from `GET /fields`.
+      pattern: '^[a-z_]+$'
+    Round:
+      type: integer
+      minimum: 1
+      description: 1 for the first review, 2 for the re-review, 3 or more for an add-on round.
+    Orcid:
+      type: string
+      pattern: '^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$'
+    Country:
+      type: string
+      pattern: '^[A-Z]{2}$'
+      description: ISO 3166-1 alpha-2
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - unauthorized
+            - key_revoked
+            - not_found
+            - validation_error
+            - unknown_field
+            - fee_below_floor
+            - job_id_conflict
+            - invalid_state
+            - already_invited
+            - not_an_applicant
+            - revision_already_used
+            - round_not_open
+            - dispute_open
+            - rate_limited
+        message: { type: string }
+        field:
+          type: string
+          description: For 422, the field at fault.
+
+    PingResponse:
+      type: object
+      required: [journal_name, journal_country]
+      properties:
+        journal_name: { type: string }
+        journal_country: { $ref: '#/components/schemas/Country' }
+
+    Field:
+      type: object
+      required: [id, name, suggested_min_cents, suggested_max_cents]
+      properties:
+        id: { $ref: '#/components/schemas/FieldId' }
+        name: { type: string }
+        suggested_min_cents: { type: integer }
+        suggested_max_cents: { type: integer }
+
+    Listing:
+      type: object
+      description: |
+        The listing schema, an allowlist. Nothing else about the manuscript or the journal
+        is ever sent. The journal's country is listed by choice (decided 2026-11-19).
+      additionalProperties: false
+      required: [job_id, field, keywords, country, fee_cents, deadline_days]
+      properties:
+        job_id: { $ref: '#/components/schemas/JobId' }
+        field: { $ref: '#/components/schemas/FieldId' }
+        keywords:
+          type: array
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+          items: { type: string, minLength: 2, maxLength: 60 }
+        country: { $ref: '#/components/schemas/Country' }
+        fee_cents: { type: integer, minimum: 2000 }
+        deadline_days: { type: integer, minimum: 1 }
+
+    Job:
+      type: object
+      required: [job_id, status, fee_cents, rounds]
+      properties:
+        job_id: { $ref: '#/components/schemas/JobId' }
+        status:
+          type: string
+          enum: [open, awaiting_funding, funded, expired, cancelled, done]
+        fee_cents: { type: integer }
+        confirmed_reviewer_id: { type: [string, 'null'], format: uuid }
+        pay_url:
+          type: [string, 'null']
+          format: uri
+          description: ARN's payment page while a round awaits funding; null otherwise.
+        funding_deadline:
+          type: [string, 'null']
+          format: date-time
+        rounds:
+          type: array
+          items:
+            type: object
+            required: [round, status]
+            properties:
+              round: { $ref: '#/components/schemas/Round' }
+              status:
+                type: string
+                enum: [awaiting_funding, funded, revision_requested, approved, paid, rejected, released]
+              fee_cents:
+                type: integer
+                description: The add-on fee, for round 3 and later.
+        dispute_open: { type: boolean }
+
+    ReviewerRef:
+      type: object
+      additionalProperties: false
+      required: [reviewer_id]
+      properties:
+        reviewer_id: { type: string, format: uuid }
+
+    Reviewer:
+      type: object
+      required: [reviewer_id, name, orcid, topics, country, past_jobs]
+      properties:
+        reviewer_id: { type: string, format: uuid }
+        name: { type: string }
+        orcid: { $ref: '#/components/schemas/Orcid' }
+        bio: { type: string }
+        topics:
+          type: array
+          items: { type: string }
+        country: { $ref: '#/components/schemas/Country' }
+        rating:
+          type: [number, 'null']
+          minimum: 1
+          maximum: 5
+          description: Average of editors' ratings; null before the first rated job.
+        past_jobs: { type: integer, minimum: 0 }
+
+    EventBase:
+      type: object
+      required: [id, type, created_at, job_id]
+      properties:
+        id: { type: string, description: Unique; the dedupe key }
+        type: { type: string }
+        created_at: { type: string, format: date-time }
+        job_id: { $ref: '#/components/schemas/JobId' }
+
+    ApplicationReceived:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          required: [type, data]
+          properties:
+            type: { const: application.received }
+            data:
+              type: object
+              required: [reviewer, via]
+              properties:
+                reviewer: { $ref: '#/components/schemas/Reviewer' }
+                via: { type: string, enum: [application, invitation] }
+
+    JobFunded:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          required: [type, data]
+          properties:
+            type: { const: job.funded }
+            data:
+              type: object
+              required: [round, reviewer]
+              properties:
+                round:
+                  $ref: '#/components/schemas/Round'
+                  description: 1 for the job itself (covering rounds 1 and 2), or the add-on round.
+                reviewer:
+                  type: object
+                  description: The only place the reviewer's email leaves ARN.
+                  required: [reviewer_id, name, orcid, email]
+                  properties:
+                    reviewer_id: { type: string, format: uuid }
+                    name: { type: string }
+                    orcid: { $ref: '#/components/schemas/Orcid' }
+                    email: { type: string, format: email }
+
+    JobExpired:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          required: [type, data]
+          properties:
+            type: { const: job.expired }
+            data:
+              type: object
+              required: [round]
+              properties:
+                round: { $ref: '#/components/schemas/Round' }
+
+    JobCancelled:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          required: [type, data]
+          properties:
+            type: { const: job.cancelled }
+            data:
+              type: object
+              required: [reason, refunded, reposted]
+              properties:
+                reason: { type: string, enum: [late, abandoned, editor, review_rejected, dispute] }
+                refunded: { type: boolean }
+                reposted: { type: boolean }
+
+    PayoutSent:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          required: [type, data]
+          properties:
+            type: { const: payout.sent }
+            data:
+              type: object
+              required: [round]
+              properties:
+                round:
+                  $ref: '#/components/schemas/Round'
+                  description: 1 (the 80%), 2 (the 20%, also after release-final), or the add-on round.
+
+    DisputeOpened:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          required: [type, data]
+          properties:
+            type: { const: dispute.opened }
+            data:
+              type: object
+              required: [opened_by]
+              properties:
+                opened_by: { type: string, enum: [journal, reviewer] }
+
+    Event:
+      oneOf:
+        - $ref: '#/components/schemas/ApplicationReceived'
+        - $ref: '#/components/schemas/JobFunded'
+        - $ref: '#/components/schemas/JobExpired'
+        - $ref: '#/components/schemas/JobCancelled'
+        - $ref: '#/components/schemas/PayoutSent'
+        - $ref: '#/components/schemas/DisputeOpened'
+      discriminator:
+        propertyName: type
+        mapping:
+          application.received: '#/components/schemas/ApplicationReceived'
+          job.funded: '#/components/schemas/JobFunded'
+          job.expired: '#/components/schemas/JobExpired'
+          job.cancelled: '#/components/schemas/JobCancelled'
+          payout.sent: '#/components/schemas/PayoutSent'
+          dispute.opened: '#/components/schemas/DisputeOpened'

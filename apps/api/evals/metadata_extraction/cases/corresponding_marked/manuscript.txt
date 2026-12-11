@@ -1,0 +1,15 @@
+A Low-Cost Sensor for River Turbidity
+
+Li Wei*, Ana Pereira, Tom Becker
+Water Lab, Delft University of Technology, Netherlands
+*Corresponding author: li.wei@example.org, ORCID 0000-0002-1825-0097
+
+Abstract
+We built a turbidity sensor from parts costing under 20 euros and compared it with a laboratory instrument over three months.
+
+Keywords: turbidity, sensors, rivers
+
+References
+1. Anderson, C. W. (2005). Turbidity. USGS Field Manual.
+2. Kitchener, B. G. B. (2017). Turbidity measurement. Progress in Physical Geography, 41, 620-642.
+3. Lambrou, T. P. (2014). Low-cost sensors for water quality. IEEE Sensors Journal, 14, 2765-2772.

@@ -1,0 +1,1 @@
+Please confirm you are an author of a submission to {{ journal_name }}

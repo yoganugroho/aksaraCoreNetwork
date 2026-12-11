@@ -1,0 +1,19 @@
+Deep Learning Predicts Treatment Response in Major Depression from Resting-State EEG
+
+Abstract
+We trained a convolutional neural network on resting-state EEG to predict response to antidepressant treatment. The model reached 97% accuracy, showing that EEG can guide treatment choice.
+
+Introduction
+Only about half of patients with major depression respond to their first antidepressant. A biomarker that predicts response could shorten the path to effective treatment.
+
+Methods
+We recorded resting-state EEG from 40 patients before treatment. A convolutional neural network with 2.4 million parameters was trained on all 40 recordings, and hyperparameters were tuned to maximise accuracy on the same data. Response was defined as a 50% reduction in symptom score after eight weeks.
+
+Results
+The model classified responders and non-responders with 97% accuracy. No external validation set was available.
+
+Discussion
+These results show that EEG can guide antidepressant choice in routine practice. Larger studies are planned.
+
+Conclusion
+Deep learning on resting-state EEG predicts antidepressant response with high accuracy.

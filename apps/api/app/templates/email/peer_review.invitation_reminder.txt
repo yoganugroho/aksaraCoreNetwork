@@ -1,0 +1,9 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+A few days ago the editors of {{ journal_name }} asked whether you would review a manuscript. They'd be grateful for an answer, yes or no, by {{ respond_by }}:
+{{ respond_url }}
+
+This link replaces the one in the first email.
+{% endblock %}
+{% block reason %}an editor of {{ journal_name }} invited this address to review.{% endblock %}

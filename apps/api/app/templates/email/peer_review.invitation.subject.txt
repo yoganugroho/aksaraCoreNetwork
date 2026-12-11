@@ -1,0 +1,1 @@
+Would you review a manuscript for {{ journal_name }}?

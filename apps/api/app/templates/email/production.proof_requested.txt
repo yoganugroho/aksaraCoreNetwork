@@ -1,0 +1,6 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+The proof of “{{ title }}” ({{ number }}) for {{ journal_name }} is ready. Please check it, then approve it or send corrections.
+{% endblock %}
+{% block reason %}you are an author of a manuscript accepted by {{ journal_name }}.{% endblock %}

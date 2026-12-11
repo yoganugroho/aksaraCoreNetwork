@@ -1,0 +1,6 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+{{ reviewer_name }}'s review of {{ number }} was due on {{ due_date }} and is now a week overdue. They have been reminded. You can extend the due date, or cancel the review and invite someone else.
+{% endblock %}
+{% block reason %}you are a handling editor of this manuscript.{% endblock %}

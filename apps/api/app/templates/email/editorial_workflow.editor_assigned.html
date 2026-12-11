@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>You have been assigned as {% if is_lead %}the lead{% else %}a{% endif %} handling editor of <strong>{{ number }}</strong>, “{{ title }}”, in {{ journal_name }}.</p>
+<p>It is waiting in the journal's submissions in {{ site_name }}.</p>
+{% endblock %}
+{% block reason %}you are an editor of {{ journal_name }}.{% endblock %}

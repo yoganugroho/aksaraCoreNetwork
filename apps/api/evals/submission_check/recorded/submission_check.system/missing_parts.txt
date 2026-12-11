@@ -1,0 +1,7 @@
+{
+  "flags": [
+    {"group": "completeness", "message": "There is no data availability statement, which the guidelines require.", "evidence": null},
+    {"group": "format", "message": "There is no reference list.", "evidence": null},
+    {"group": "format", "message": "Figure 3 is referred to but not included.", "evidence": "as shown in Figure 3"}
+  ]
+}

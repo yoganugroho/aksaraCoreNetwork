@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>{{ submitter_name }} is submitting “{{ title }}” to {{ journal_name }} and lists you as an author. The journal asks every author to confirm before the submission goes ahead.</p>
+<p><a href="{{ confirm_url }}">Confirm or decline</a> (the link works for 14 days).</p>
+<p>If you don't know this paper, decline; the submitter will be told.</p>
+{% endblock %}
+{% block reason %}someone listed this address as an author of a manuscript.{% endblock %}

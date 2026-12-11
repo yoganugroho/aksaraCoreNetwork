@@ -1,0 +1,79 @@
+# Host port mappings live in docker-compose.override.yml, which
+# `docker compose up` loads automatically in development. Production runs
+# with explicit -f files, so no infrastructure port is published there.
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: acnetwork
+      POSTGRES_PASSWORD: acnetwork_secret
+      POSTGRES_DB: acnetwork
+    volumes:
+      # Postgres 18+ keeps PGDATA in /var/lib/postgresql/18/docker, so mount the
+      # parent. A volume created by pg16 can't be reused: dump and restore it.
+      - postgres_data:/var/lib/postgresql
+      - ./docker/init-pgvector.sql:/docker-entrypoint-initdb.d/01-pgvector.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U acnetwork -d acnetwork"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.52
+    restart: unless-stopped
+    # One process: master, volume server, filer and the S3 gateway on :8333.
+    # With AWS_* set it creates an admin identity and rejects anonymous
+    # requests. With none set it would serve every bucket to anyone.
+    command: >
+      server -dir=/data -s3 -s3.port=8333
+      -ip=seaweedfs -ip.bind=0.0.0.0
+      -master.volumeSizeLimitMB=1024 -volume.max=0
+    environment:
+      AWS_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY:-acnetwork-dev-key}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY:-acnetwork-dev-secret-change-me}
+    volumes:
+      - seaweedfs_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://seaweedfs:9333/cluster/status && nc -z seaweedfs 8333"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  seaweedfs_init:
+    image: chrislusf/seaweedfs:4.52
+    restart: "no"
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    # The bucket stays private: the API only hands out presigned URLs. It is
+    # created through the master's shell, not the S3 API, so this job holds
+    # no credentials. Re-running is safe: "already exists" counts as success.
+    entrypoint: >
+      /bin/sh -c "
+        out=$$(echo 's3.bucket.create -name manuscripts' | weed shell -master=seaweedfs:9333 2>&1);
+        echo \"$$out\";
+        case \"$$out\" in
+          *'already exists'*|*'created bucket'*) echo 'Storage bucket ready';;
+          *) echo 'Bucket creation failed' >&2; exit 1;;
+        esac
+      "
+
+volumes:
+  postgres_data:
+  redis_data:
+  seaweedfs_data:

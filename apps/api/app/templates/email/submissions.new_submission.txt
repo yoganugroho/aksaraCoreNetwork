@@ -1,0 +1,8 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+{{ journal_name }} has a new {% if version_number > 1 %}version (version {{ version_number }}) of a {% endif %}submission: {{ number }}, "{{ title }}".
+
+It is waiting in the journal's submissions in {{ site_name }}.
+{% endblock %}
+{% block reason %}you are an editor-in-chief or manager of {{ journal_name }}.{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>{{ journal_name }} has received {% if version_number > 1 %}version {{ version_number }} of {% endif %}“{{ title }}”. Its number is <strong>{{ number }}</strong>; use it if you write to the journal.</p>
+<p>You can follow it under My submissions in {{ site_name }}.</p>
+{% endblock %}
+{% block reason %}you are an author of this manuscript.{% endblock %}

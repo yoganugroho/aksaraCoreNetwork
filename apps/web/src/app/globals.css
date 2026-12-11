@@ -1,0 +1,334 @@
+@import "tailwindcss";
+
+@theme {
+  /* Paper and ink */
+  --color-bg: oklch(0.98 0.006 85);
+  --color-surface: oklch(1 0 0);
+  --color-surface-hover: oklch(0.965 0.006 85);
+  --color-surface-sunken: oklch(0.955 0.008 85);
+  --color-border: oklch(0.9 0.012 85);
+  --color-border-subtle: oklch(0.94 0.008 85);
+
+  --color-text: oklch(0.22 0.005 85);
+  --color-text-muted: oklch(0.46 0.01 85);
+  --color-text-subtle: oklch(0.53 0.01 85);
+
+  /* One accent */
+  --color-brand: oklch(0.42 0.13 30);
+  --color-brand-hover: oklch(0.36 0.12 30);
+  --color-on-brand: oklch(1 0 0);
+  --color-ring: oklch(0.42 0.13 30);
+
+  /* Status */
+  --color-success: oklch(0.45 0.1 150);
+  --color-warning: oklch(0.5 0.11 70);
+  --color-danger: oklch(0.5 0.17 25);
+  --color-info: oklch(0.45 0.09 250);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
+
+  --shadow-overlay: 0 8px 24px oklch(0.2 0.01 85 / 0.12);
+
+  --animate-fade-in: fade-in 150ms ease-out;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
+/* Dark tokens: follow the OS unless the user picked a theme (data-theme on <html>). */
+:root[data-theme="dark"] {
+  --color-bg: oklch(0.17 0.005 85);
+  --color-surface: oklch(0.21 0.005 85);
+  --color-surface-hover: oklch(0.25 0.005 85);
+  --color-surface-sunken: oklch(0.14 0.005 85);
+  --color-border: oklch(0.32 0.006 85);
+  --color-border-subtle: oklch(0.26 0.006 85);
+
+  --color-text: oklch(0.93 0.005 85);
+  --color-text-muted: oklch(0.74 0.008 85);
+  --color-text-subtle: oklch(0.64 0.008 85);
+
+  --color-brand: oklch(0.76 0.11 30);
+  --color-brand-hover: oklch(0.82 0.1 30);
+  --color-on-brand: oklch(0.17 0.005 85);
+  --color-ring: oklch(0.76 0.11 30);
+
+  --color-success: oklch(0.76 0.11 150);
+  --color-warning: oklch(0.8 0.11 80);
+  --color-danger: oklch(0.74 0.14 25);
+  --color-info: oklch(0.76 0.09 250);
+
+  --shadow-overlay: 0 8px 24px oklch(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+/* An explicit light choice keeps native controls light on a dark OS. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: oklch(0.17 0.005 85);
+    --color-surface: oklch(0.21 0.005 85);
+    --color-surface-hover: oklch(0.25 0.005 85);
+    --color-surface-sunken: oklch(0.14 0.005 85);
+    --color-border: oklch(0.32 0.006 85);
+    --color-border-subtle: oklch(0.26 0.006 85);
+
+    --color-text: oklch(0.93 0.005 85);
+    --color-text-muted: oklch(0.74 0.008 85);
+    --color-text-subtle: oklch(0.64 0.008 85);
+
+    --color-brand: oklch(0.76 0.11 30);
+    --color-brand-hover: oklch(0.82 0.1 30);
+    --color-on-brand: oklch(0.17 0.005 85);
+    --color-ring: oklch(0.76 0.11 30);
+
+    --color-success: oklch(0.76 0.11 150);
+    --color-warning: oklch(0.8 0.11 80);
+    --color-danger: oklch(0.74 0.14 25);
+    --color-info: oklch(0.76 0.09 250);
+
+    --shadow-overlay: 0 8px 24px oklch(0 0 0 / 0.5);
+    color-scheme: dark;
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-serif);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  /* Keep focused controls clear of the sticky dashboard header (h-14). */
+  html {
+    scroll-padding-top: 4.5rem;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklch, var(--color-brand) 20%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .font-display {
+    font-family: var(--font-serif);
+  }
+
+  /* Buttons */
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-primary {
+    @apply bg-brand text-on-brand hover:bg-brand-hover;
+  }
+
+  .btn-secondary {
+    @apply border border-border bg-surface text-text hover:bg-surface-hover;
+  }
+
+  .btn-ghost {
+    @apply text-text-muted hover:bg-surface-hover hover:text-text;
+  }
+
+  .btn-danger {
+    @apply border border-danger/40 text-danger hover:bg-danger/10;
+  }
+
+  /* Forms */
+  .label-base {
+    @apply block text-sm font-medium text-text mb-1.5;
+  }
+
+  .input-base {
+    @apply w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text transition-colors placeholder:text-text-subtle hover:border-text-subtle focus:border-brand focus:outline-none focus:ring-2 focus:ring-ring/25 disabled:opacity-50;
+  }
+
+  /* Surfaces */
+  .card {
+    @apply rounded-md border border-border bg-surface;
+  }
+
+  .card-interactive {
+    @apply transition-colors hover:bg-surface-hover hover:border-text-subtle;
+  }
+
+  /* Messages */
+  .notice {
+    @apply flex items-start gap-2 rounded-md border px-3 py-2 text-sm;
+  }
+
+  .notice-danger {
+    @apply border-danger/30 bg-danger/5 text-danger;
+  }
+
+  .notice-success {
+    @apply border-success/30 bg-success/5 text-success;
+  }
+
+  .notice-warning {
+    @apply border-warning/30 bg-warning/5 text-warning;
+  }
+
+  .notice-info {
+    @apply border-info/30 bg-info/5 text-info;
+  }
+
+  /* Badges */
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap;
+  }
+
+  .badge-neutral {
+    @apply border-border bg-surface-sunken text-text-muted;
+  }
+
+  .badge-success {
+    @apply border-success/30 bg-success/10 text-success;
+  }
+
+  .badge-warning {
+    @apply border-warning/30 bg-warning/10 text-warning;
+  }
+
+  .badge-danger {
+    @apply border-danger/30 bg-danger/10 text-danger;
+  }
+
+  .badge-info {
+    @apply border-info/30 bg-info/10 text-info;
+  }
+
+  /* Loading */
+  .skeleton {
+    @apply bg-surface-sunken animate-pulse;
+  }
+
+  .progress-bar {
+    @apply h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken;
+  }
+
+  .progress-fill {
+    @apply h-full rounded-full bg-brand transition-[width] duration-200;
+  }
+
+  /* Upload */
+  .upload-zone {
+    @apply rounded-md border border-dashed border-text-subtle bg-surface px-6 py-8 text-center transition-colors cursor-pointer hover:border-brand hover:bg-surface-hover;
+  }
+
+  .upload-zone.dragging {
+    @apply border-brand bg-brand/5;
+  }
+
+  /* App navigation */
+  .sidebar-link {
+    @apply flex items-center gap-3 rounded-md border-l-2 border-transparent px-3 py-2 text-sm font-medium text-text-muted transition-colors cursor-pointer;
+  }
+
+  .sidebar-link:hover {
+    @apply bg-surface-hover text-text;
+  }
+
+  .sidebar-link.active {
+    @apply border-brand bg-surface-hover text-text;
+  }
+
+  .sidebar-section {
+    @apply px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-text-subtle;
+  }
+
+  .sidebar-sublink {
+    @apply flex min-h-8 items-center rounded-md px-3 py-1.5 pl-10 text-sm text-text-muted transition-colors hover:bg-surface-hover hover:text-text;
+  }
+
+  .sidebar-sublink.active {
+    @apply font-medium text-text bg-surface-hover;
+  }
+
+  /* Page scaffolding */
+  .page {
+    @apply mx-auto w-full max-w-5xl p-4 sm:p-8;
+  }
+
+  .page-narrow {
+    @apply mx-auto w-full max-w-3xl p-4 sm:p-8;
+  }
+
+  .page-wide {
+    @apply mx-auto w-full max-w-7xl p-4 sm:p-8;
+  }
+
+  /* Journal public site: the chosen font pair and accent (journal-site/). */
+  .journal-site {
+    --font-serif: var(--site-serif, var(--font-newsreader)), ui-serif, Georgia, serif;
+    --font-sans: var(--site-sans, var(--font-inter)), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans);
+  }
+
+  .journal-site[data-accent] {
+    --color-brand: var(--site-brand);
+    --color-brand-hover: var(--site-brand-hover);
+    --color-ring: var(--site-brand);
+  }
+
+  :root[data-theme="dark"] .journal-site[data-accent] {
+    --color-brand: var(--site-brand-dark);
+    --color-brand-hover: var(--site-brand-dark-hover);
+    --color-ring: var(--site-brand-dark);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .journal-site[data-accent] {
+      --color-brand: var(--site-brand-dark);
+      --color-brand-hover: var(--site-brand-dark-hover);
+      --color-ring: var(--site-brand-dark);
+    }
+  }
+
+  .link {
+    @apply text-brand underline-offset-4 hover:underline;
+  }
+}
+
+/* Logo: the light-theme file by default, the lightened one on dark (Wordmark). */
+.logo-dark { display: none; }
+:root[data-theme="dark"] .logo-light { display: none; }
+:root[data-theme="dark"] .logo-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .logo-light { display: none; }
+  :root:not([data-theme="light"]) .logo-dark { display: block; }
+}

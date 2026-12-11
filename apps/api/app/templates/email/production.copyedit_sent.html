@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>The copyedited version of “{{ title }}” ({{ number }}) for {{ journal_name }} is ready. Please download it, then approve it or ask for changes.</p>
+{% endblock %}
+{% block reason %}you are an author of a manuscript accepted by {{ journal_name }}.{% endblock %}

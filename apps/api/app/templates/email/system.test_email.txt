@@ -1,0 +1,6 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+This is a test email from {{ site_name }}. If you can read it, email delivery works.
+{% endblock %}
+{% block reason %}an administrator sent a test email to this address.{% endblock %}

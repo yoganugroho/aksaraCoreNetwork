@@ -1,0 +1,6 @@
+{
+  "valid_output": 1.0,
+  "flag_recall": 0.8,
+  "clean_groups_left_alone": 0.8,
+  "evidence_from_the_text": 0.9
+}

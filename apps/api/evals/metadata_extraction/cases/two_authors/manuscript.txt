@@ -1,0 +1,17 @@
+Soil Moisture and Seed Germination in Dry Grasslands
+
+Maria Santos (1), Ken Okafor (2)
+(1) Department of Biology, University of Lisbon, Portugal
+(2) School of Ecology, University of Ibadan, Nigeria
+
+Abstract
+We measured germination of six grass species across a soil moisture gradient and found a threshold near 12 percent volumetric water content.
+
+Keywords: germination, soil moisture, grasslands
+
+1. Introduction
+Seed germination in dry grasslands depends on water.
+
+References
+1. Baskin, C. C., & Baskin, J. M. (2014). Seeds. Academic Press.
+2. Evans, R. D. (2001). Water pulses in arid ecosystems. Oecologia, 127, 1-12.

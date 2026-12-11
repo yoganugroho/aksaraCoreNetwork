@@ -1,0 +1,1 @@
+{% if overdue %}Your review for {{ journal_name }} is overdue{% else %}Your review for {{ journal_name }} is due {{ due_date }}{% endif %}

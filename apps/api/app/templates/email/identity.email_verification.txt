@@ -1,0 +1,10 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+To confirm this is your email address for {{ site_name }}, open this link within the next 48 hours:
+
+{{ verify_url }}
+
+The link works once. If you didn't create an account, you can ignore this email.
+{% endblock %}
+{% block reason %}an account was created with this address.{% endblock %}

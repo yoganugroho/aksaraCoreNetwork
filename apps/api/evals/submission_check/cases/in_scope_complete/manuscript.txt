@@ -1,0 +1,23 @@
+Soil Moisture and Moss Cover on North-Facing Slopes
+
+Abstract
+We measured soil moisture and moss cover on 40 plots across two dry grasslands. Moss cover rose with soil moisture on north-facing slopes only.
+
+Introduction
+Mosses shape water retention in dry grassland soils (Eldridge 2003). We ask whether slope aspect changes this link.
+
+Methods
+We surveyed 40 plots in 2024 and recorded soil moisture with a TDR probe. Figure 1 shows the plot layout. Table 1 lists the plots.
+
+Figure 1. Plot layout at both sites.
+Table 1. Plot coordinates, aspect and slope.
+
+Results
+Moss cover increased with soil moisture on north-facing plots (Figure 1).
+
+Data availability statement
+The plot data are available at Zenodo, doi:10.5281/zenodo.0000000.
+
+References
+Eldridge, D. J. (2003). Biological soil crusts and water relations. Ecological Studies 150, 315-325.
+Belnap, J. (2006). The potential roles of biological soil crusts in dryland hydrologic cycles. Hydrological Processes 20, 3159-3178.

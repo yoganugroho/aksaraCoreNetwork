@@ -1,0 +1,8 @@
+{
+  "type": "MAJOR_REVISION",
+  "title": "Moss cover on north-facing boulders in a beech forest",
+  "reviews": [
+    [1, "The sampling design has no control boulders outside the forest, so the effect of the canopy can't be separated from aspect. Please add controls or temper the claims in the discussion."],
+    [2, "The statistics treat boulders as independent although several sit in the same plot. A mixed model with plot as a random effect would be more appropriate. Figure 2 is hard to read."]
+  ]
+}

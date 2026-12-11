@@ -1,0 +1,11 @@
+Dear {{ author_name }},
+
+Thank you for submitting {{ number }}, “{{ title }}”, to {{ journal_name }}. The reviewers think it is close to ready, and I would like you to make the minor revisions they ask for below.
+
+{{ reviews_block }}
+
+Please submit your revised manuscript by {{ due_date }}, together with a response to the reviewers that explains how you addressed each comment.
+
+Yours sincerely,
+{{ editor_name }}
+{{ journal_name }}

@@ -1,0 +1,6 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+{{ reviewer_name }} didn't answer the invitation to review {{ number }} within 7 days, so it has expired. You may want to invite someone else.
+{% endblock %}
+{% block reason %}you are a handling editor of this manuscript.{% endblock %}

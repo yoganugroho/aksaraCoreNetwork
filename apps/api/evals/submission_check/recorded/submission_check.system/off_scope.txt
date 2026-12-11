@@ -1,0 +1,8 @@
+```json
+{
+  "flags": [
+    {"group": "scope", "message": "The manuscript is about radio astronomy, outside the journal's scope of plant and soil ecology.", "evidence": "Radio Bursts from a Young Magnetar in the Galactic Plane"},
+    {"group": "language", "message": "Not a group the editor asked for.", "evidence": null}
+  ]
+}
+```

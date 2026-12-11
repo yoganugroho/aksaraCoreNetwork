@@ -1,0 +1,6 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+The copyedited version of “{{ title }}” ({{ number }}) for {{ journal_name }} is ready. Please download it, then approve it or ask for changes.
+{% endblock %}
+{% block reason %}you are an author of a manuscript accepted by {{ journal_name }}.{% endblock %}

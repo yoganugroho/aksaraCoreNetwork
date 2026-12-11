@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>To confirm this is your email address for {{ site_name }}, use this link within the next 48 hours:</p>
+<p><a href="{{ verify_url }}" style="display:inline-block;padding:10px 16px;background:#1c1917;color:#ffffff;text-decoration:none;border-radius:4px;">Confirm email</a></p>
+<p style="font-size:13px;color:#57534e;">The link works once. If you didn't create an account, you can ignore this email.</p>
+{% endblock %}
+{% block reason %}an account was created with this address.{% endblock %}

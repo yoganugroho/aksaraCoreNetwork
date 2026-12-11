@@ -1,0 +1,1 @@
+{{ number }} received by {{ journal_name }}

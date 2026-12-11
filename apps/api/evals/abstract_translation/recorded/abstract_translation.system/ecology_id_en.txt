@@ -1,0 +1,1 @@
+{"title": "Bird diversity in mangrove forests", "abstract": "We recorded 48 bird species, including Egretta garzetta, at 6 sites over 2 seasons.", "keywords": ["birds", "mangrove"]}

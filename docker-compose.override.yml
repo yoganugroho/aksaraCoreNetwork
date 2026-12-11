@@ -1,0 +1,26 @@
+# Development only: host ports, plus Mailpit. `docker compose up` merges this
+# file automatically; production uses explicit -f files and never loads it.
+# Bound to 127.0.0.1 so the dev databases are not reachable from the network.
+
+services:
+  postgres:
+    ports:
+      # 5434 on the host, so it can run next to other projects' Postgres on 5432.
+      - "127.0.0.1:5434:5432"
+
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  seaweedfs:
+    ports:
+      - "127.0.0.1:9000:8333"   # S3 API
+
+  # Catches all dev email: SMTP on :1025, web UI at http://localhost:8025.
+  # Not in docker-compose.yml, which production also loads.
+  mailpit:
+    image: axllent/mailpit:v1.27.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"

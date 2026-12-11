@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>A few days ago the editors of {{ journal_name }} asked whether you would review a manuscript. They'd be grateful for an answer, yes or no, by {{ respond_by }}:</p>
+<p><a href="{{ respond_url }}">Accept or decline</a></p>
+<p>This link replaces the one in the first email.</p>
+{% endblock %}
+{% block reason %}an editor of {{ journal_name }} invited this address to review.{% endblock %}

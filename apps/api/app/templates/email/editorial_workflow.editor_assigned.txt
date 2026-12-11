@@ -1,0 +1,8 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+You have been assigned as {% if is_lead %}the lead{% else %}a{% endif %} handling editor of {{ number }}, "{{ title }}", in {{ journal_name }}.
+
+It is waiting in the journal's submissions in {{ site_name }}.
+{% endblock %}
+{% block reason %}you are an editor of {{ journal_name }}.{% endblock %}

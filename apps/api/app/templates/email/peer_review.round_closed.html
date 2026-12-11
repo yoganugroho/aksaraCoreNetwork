@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hello {{ name }},</p>
+<p>The editor has closed a review round at {{ journal_name }} for a manuscript you accepted to review, before your review came in. You don't need to send it any more.</p>
+<p>Thank you for your time.</p>
+{% endblock %}
+{% block reason %}you accepted an invitation to review for {{ journal_name }}.{% endblock %}

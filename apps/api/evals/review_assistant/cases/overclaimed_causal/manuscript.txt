@@ -1,0 +1,19 @@
+Green Space and Childhood Asthma: Evidence from a City-Wide Cohort
+
+Abstract
+Using health records for 15,000 children, we found that children living within 300 metres of a park had 18% fewer asthma-related clinic visits. Parks therefore prevent childhood asthma.
+
+Introduction
+Asthma is the most common chronic disease of childhood. Green space may reduce exposure to air pollution and encourage physical activity.
+
+Methods
+We linked clinic records for 15,000 children to the distance between their home address and the nearest park. We fitted a Poisson regression of asthma-related clinic visits on distance, adjusting for age and sex. Household income and parental smoking were not available.
+
+Results
+Children living within 300 metres of a park had 18% fewer asthma-related clinic visits (rate ratio 0.82, 95% CI 0.75 to 0.90).
+
+Discussion
+Parks therefore prevent childhood asthma, and cities should build more of them near housing.
+
+Conclusion
+Living near a park prevents asthma in children.

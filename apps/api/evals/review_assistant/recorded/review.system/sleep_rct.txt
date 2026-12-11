@@ -1,0 +1,32 @@
+{
+  "summary": "A well-conducted, preregistered RCT with a clear primary outcome; the main limitation is self-reported outcomes without blinding.",
+  "score": 8,
+  "comments": [
+    {
+      "type": "minor",
+      "content": "The authors acknowledge the limitation that \"participants could not be blinded to their allocation\"; an objective measure such as actigraphy in a subsample would strengthen the findings.",
+      "evidence_quote": "Outcomes were self-reported and participants could not be blinded to their allocation"
+    },
+    {
+      "type": "strength",
+      "content": "Attrition was low: \"Follow-up data were available for 196 of 212 participants (92%).\"",
+      "evidence_quote": "Follow-up data were available for 196 of 212 participants (92%)."
+    },
+    {
+      "type": "minor",
+      "content": "Please report the registry and registration number, since \"The trial was preregistered before recruitment began.\"",
+      "evidence_quote": "The trial was preregistered before recruitment began."
+    }
+  ],
+  "recommendation": "minor_revision",
+  "recommendation_justification": "Sound design; minor reporting gaps.",
+  "required_revisions": [
+    "Report the trial registration number."
+  ],
+  "major_concerns": [],
+  "scores": {
+    "overall": 8,
+    "methodology": 8,
+    "novelty": 6
+  }
+}

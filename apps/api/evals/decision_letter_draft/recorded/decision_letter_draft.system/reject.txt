@@ -1,0 +1,13 @@
+Dear {{ author_name }},
+
+Thank you for submitting {{ number }}, “{{ title }}”, to {{ journal_name }}. After considering the reviews, I am sorry to tell you that we cannot publish it.
+
+Reviewer 1 finds that data from a single site cannot support a universal claim, and that the model is fitted and tested on the same data. Reviewer 2 points to recent work on leaf economics that the manuscript does not discuss.
+
+{{ reviews_block }}
+
+I hope the reviewers' comments are helpful, and thank you for considering {{ journal_name }}.
+
+Yours sincerely,
+{{ editor_name }}
+{{ journal_name }}

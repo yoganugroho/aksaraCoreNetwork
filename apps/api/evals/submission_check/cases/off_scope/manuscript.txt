@@ -1,0 +1,21 @@
+Radio Bursts from a Young Magnetar in the Galactic Plane
+
+Abstract
+We report 12 radio bursts from a magnetar discovered in 2023 and model their dispersion measures.
+
+Introduction
+Fast radio bursts may come from magnetars (Bochenek et al. 2020).
+
+Methods
+We observed the source for 30 hours with a 64-metre dish. Figure 1 shows the burst profiles.
+
+Figure 1. Burst profiles at 1.4 GHz.
+
+Results
+The dispersion measure was stable across all bursts.
+
+Data availability statement
+The burst data are available on request.
+
+References
+Bochenek, C. D. et al. (2020). A fast radio burst associated with a Galactic magnetar. Nature 587, 59-62.

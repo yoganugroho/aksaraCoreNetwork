@@ -1,0 +1,8 @@
+{% extends "base.txt" %}
+{% block content %}Hello {{ name }},
+
+{{ journal_name }} has received {% if version_number > 1 %}version {{ version_number }} of {% endif %}"{{ title }}". Its number is {{ number }}; use it if you write to the journal.
+
+You can follow it under My submissions in {{ site_name }}.
+{% endblock %}
+{% block reason %}you are an author of this manuscript.{% endblock %}

@@ -1,0 +1,1 @@
+A review round you accepted at {{ journal_name }} has closed
