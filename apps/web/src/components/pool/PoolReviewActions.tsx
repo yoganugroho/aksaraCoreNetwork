@@ -27,6 +27,8 @@ export default function PoolReviewActions({ assignment, onChange }: { assignment
 
   if (!assignment.pool_job_id) return null;
   const actions = poolReviewActions(assignment);
+  // A free job (diamond OA) pays nothing, so its copy says nothing about money
+  const free = Boolean(assignment.pool_job_free);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +37,7 @@ export default function PoolReviewActions({ assignment, onChange }: { assignment
       setError(t('needReason'));
       return;
     }
-    if (open === 'reject' && !(await confirm({ title: t('confirmReject'), danger: true }))) return;
+    if (open === 'reject' && !(await confirm({ title: free ? t('free.confirmReject') : t('confirmReject'), danger: true }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -60,7 +62,7 @@ export default function PoolReviewActions({ assignment, onChange }: { assignment
         <span className="badge badge-info">{t('fromPool')}</span>
         {assignment.revision_reason && <> {t('revisionAsked', { reason: assignment.revision_reason })}</>}
       </p>
-      {done && <p className="text-success">{t(`done.${done}`)}</p>}
+      {done && <p className="text-success">{free && done !== 'revision' ? t(`free.done.${done}`) : t(`done.${done}`)}</p>}
 
       {open ? (
         <form onSubmit={submit} className="space-y-2">
@@ -95,7 +97,7 @@ export default function PoolReviewActions({ assignment, onChange }: { assignment
             {actions.map((action) => (
               <button key={action} type="button" className={action === 'reject' ? 'btn-ghost' : 'btn-secondary'}
                 onClick={() => { setOpen(action); setError(null); setDone(null); }}>
-                {t(`actions.${action}`)}
+                {free && action === 'approve' ? t('free.actions.approve') : t(`actions.${action}`)}
               </button>
             ))}
           </div>

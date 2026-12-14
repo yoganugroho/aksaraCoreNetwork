@@ -167,7 +167,7 @@ The full design, including what is guarded and why, is in [docs/design/demo-mode
 
 ## Upgrades
 
-Back up first (see [Backups](self-hosting.md#backups); in Dokploy use `docker exec <app name>-postgres-1 ...`). Then press **Deploy** again, or turn on auto-deploy for the branch. Each deploy rebuilds the images and `migrate` applies new migrations before the API starts.
+Back up first (see [Backups](self-hosting.md#backups); in Dokploy use `docker exec <app name>-postgres-1 ...`). Then press **Deploy** again, or turn on auto-deploy for the branch. Each deploy rebuilds the images and `migrate` applies new migrations before the API starts. Read the upgrade notes in the [changelog](../CHANGELOG.md) first.
 
 If you change `DOMAIN`, `API_DOMAIN` or `STORAGE_DOMAIN`, redeploy: the web image has these addresses built in.
 

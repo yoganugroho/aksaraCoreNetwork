@@ -147,6 +147,60 @@ test('timeline: staff events by name, author items as given, oldest first', () =
   ]);
 });
 
+test('timeline: a pool job reads as words, free or paid', () => {
+  const item = (id, type, name, payload = {}) => ({
+    id, type, occurred_at: `2026-12-14T00:00:0${id}Z`,
+    actor: { type: name ? 'USER' : 'SYSTEM', name }, payload, payload_names: {},
+  });
+  const entries = timelineEntries({
+    view: 'STAFF',
+    items: [
+      item('1', 'pool_connector.job.posted', 'Eve', { free: true }),
+      item('2', 'pool_connector.job.posted', null, { free: false }),
+      item('3', 'pool_connector.job.confirmed', 'Eve'),
+      item('4', 'peer_review.assignment.invited', null),
+      item('5', 'pool_connector.invitation.failed', null),
+      item('6', 'peer_review.review.submitted', 'Budi'),
+    ],
+  }, t);
+  assert.deepEqual(entries.map((e) => e.text), [
+    'Eve posted a free job to the reviewer pool',
+    'A job was posted to the reviewer pool',
+    'Eve confirmed a reviewer from the pool',
+    'A reviewer was invited',
+    "A reviewer from the pool couldn't be invited",
+    'Budi submitted a review',
+  ]);
+});
+
+test('timeline: decisions, production and publishing read as words', () => {
+  const item = (id, type, name, payload = {}) => ({
+    id, type, occurred_at: `2026-12-14T00:00:0${id}Z`,
+    actor: { type: name ? 'USER' : 'SYSTEM', name }, payload, payload_names: {},
+  });
+  const staff = timelineEntries({
+    view: 'STAFF',
+    items: [
+      item('1', 'decisions.decision.sent', 'Eve', { type: 'MINOR_REVISION' }),
+      item('2', 'production.copyedit.changes_requested', 'Ada'),
+      item('3', 'production.proof.signed_off', 'Eve'),
+      item('4', 'publishing.article.published', null),
+    ],
+  }, t);
+  assert.deepEqual(staff.map((e) => e.text), [
+    'Eve sent the decision: minor revision',
+    'Ada asked for changes to the copyedit',
+    'Eve signed off the proofs',
+    'The article was published',
+  ]);
+  // The author's view carries no payload: the decision isn't named
+  const author = timelineEntries({
+    view: 'AUTHOR',
+    items: [{ type: 'decisions.decision.sent', occurred_at: '2026-12-14T00:00:00Z', actor_name: null }],
+  }, t);
+  assert.deepEqual(author.map((e) => e.text), ['A decision was sent']);
+});
+
 test('the check button follows the journal policy', () => {
   assert.equal(submissionCheckAllowed({ ai_enabled: true, allowed_assistants: ['SUBMISSION_CHECK'] }), true);
   assert.equal(submissionCheckAllowed({ ai_enabled: false, allowed_assistants: ['SUBMISSION_CHECK'] }), false);

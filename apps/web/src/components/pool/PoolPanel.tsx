@@ -109,7 +109,13 @@ function JobRow({ job, manuscriptId, roundNumber, notInvited, onChange }: {
         <div>
           <span className="font-medium">{job.keywords.join(', ')}</span>
           <span className="block text-text-muted">
-            {t('jobLine', { field: job.field, fee: usd(job.fee_cents), days: job.deadline_days, country: job.country })}
+            {t('jobLine', {
+              field: job.field,
+              fee: job.free || job.fee_cents === null ? t('freeJob') : usd(job.fee_cents),
+              days: job.deadline_days,
+              country: job.country,
+            })}
+            {job.language && t('languageLine', { language: job.language })}
           </span>
         </div>
         <span className={`badge ${POOL_BADGES[job.status] ?? 'badge-neutral'}`}>{t(`status.${job.status}`)}</span>
@@ -128,9 +134,16 @@ function JobRow({ job, manuscriptId, roundNumber, notInvited, onChange }: {
           )}
         </div>
       )}
+      {job.status === 'AWAITING_ACCEPTANCE' && (
+        <p>
+          {t('awaitingAcceptance', { name: job.confirmed_name ?? '—' })}
+          {job.acceptance_deadline && t('acceptBy', { date: day(job.acceptance_deadline) })}
+        </p>
+      )}
       {job.status === 'FUNDED' && !notInvited && <p className="text-text-muted">{t('funded', { name: job.confirmed_name ?? '—' })}</p>}
+      {job.status === 'ACCEPTED' && !notInvited && <p className="text-text-muted">{t('accepted', { name: job.confirmed_name ?? '—' })}</p>}
       {notInvited && <p role="alert" className="notice notice-danger">{t('notInvited', { name: job.confirmed_name ?? '—' })}</p>}
-      {job.status === 'EXPIRED' && <p className="text-text-muted">{t('expired')}</p>}
+      {job.status === 'EXPIRED' && <p className="text-text-muted">{t(job.free ? 'expiredFree' : 'expired')}</p>}
 
       {job.status === 'OPEN' && (
         <>
@@ -139,7 +152,8 @@ function JobRow({ job, manuscriptId, roundNumber, notInvited, onChange }: {
             {showApplicants ? t('hideApplicants') : t('showApplicants')}
           </button>
           {showApplicants && (
-            <Applicants manuscriptId={manuscriptId} roundNumber={roundNumber} jobId={job.id} onConfirmed={onChange} />
+            <Applicants manuscriptId={manuscriptId} roundNumber={roundNumber} jobId={job.id} free={job.free}
+              onConfirmed={onChange} />
           )}
         </>
       )}
@@ -154,6 +168,8 @@ function ReviewerCard({ r }: { r: PoolReviewer }) {
     <div>
       <span className="font-medium">{r.name}</span>
       <span className="text-text-muted"> · {r.orcid} · {r.country}</span>
+      {r.free_jobs && <span className="badge badge-neutral ml-2">{t('freeJobsBadge')}</span>}
+      <span className="block text-text-muted">{t('reviewsIn', { languages: r.languages.join(', ') })}</span>
       <span className="block text-text-muted">
         {r.topics.join(', ')}
         {' · '}
@@ -164,10 +180,11 @@ function ReviewerCard({ r }: { r: PoolReviewer }) {
   );
 }
 
-function Applicants({ manuscriptId, roundNumber, jobId, onConfirmed }: {
+function Applicants({ manuscriptId, roundNumber, jobId, free, onConfirmed }: {
   manuscriptId: string;
   roundNumber: number;
   jobId: string;
+  free: boolean;
   onConfirmed: () => void;
 }) {
   const t = useTranslations('pool.round');
@@ -185,7 +202,7 @@ function Applicants({ manuscriptId, roundNumber, jobId, onConfirmed }: {
   const confirm = async (a: PoolApplicant) => {
     const ask = a.warnings.length > 0
       ? t('confirmWithWarnings', { name: a.name, warnings: a.warnings.join(' ') })
-      : t('confirmApplicant', { name: a.name });
+      : t(free ? 'confirmFreeApplicant' : 'confirmApplicant', { name: a.name });
     if (!(await askConfirm({ title: ask }))) return;
     setBusy(a.reviewer_id);
     setError(null);
@@ -229,13 +246,17 @@ function PostJobForm({ manuscriptId, journalId, roundNumber, releasable, onPoste
   const t = useTranslations('pool.round');
   const usd = useUsd();
   const [fields, setFields] = useState<PoolFields | null>(null);
-  const [form, setForm] = useState({ field: '', keywords: '', fee: '', days: '21' });
+  const empty = { field: '', keywords: '', language: '', free: false, fee: '', days: '21' };
+  const [form, setForm] = useState(empty);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     poolApi.fields(journalId)
-      .then((r) => setFields(r.data))
+      .then((r) => {
+        setFields(r.data);
+        setForm((f) => (f.language ? f : { ...f, language: r.data.languages[0] ?? '' }));
+      })
       .catch((err) => setError(apiErrorMessage(err, t('fieldsFailed'))));
   }, [journalId, t]);
 
@@ -255,10 +276,11 @@ function PostJobForm({ manuscriptId, journalId, roundNumber, releasable, onPoste
       await poolApi.post(manuscriptId, roundNumber, {
         field: form.field,
         keywords: parseKeywords(form.keywords),
-        fee_cents: dollarsToCents(form.fee)!,
+        language: form.language.trim(),
+        ...(form.free ? { free: true } : { fee_cents: dollarsToCents(form.fee)! }),
         deadline_days: Number(form.days),
       });
-      setForm({ field: '', keywords: '', fee: '', days: '21' });
+      setForm({ ...empty, language: fields?.languages[0] ?? '' });
       onPosted();
     } catch (err) {
       setError(apiErrorMessage(err, t('postFailed')));
@@ -287,23 +309,43 @@ function PostJobForm({ manuscriptId, journalId, roundNumber, releasable, onPoste
           onChange={(e) => setForm({ ...form, keywords: e.target.value })} aria-describedby="pool-keywords-hint" />
         <p id="pool-keywords-hint" className="text-xs text-text-subtle mt-1">{t('keywordsHint')}</p>
       </div>
+      <div>
+        <label htmlFor="pool-language" className="label-base">{t('language')}</label>
+        <input id="pool-language" className="input-base w-32" list="pool-languages" value={form.language}
+          onChange={(e) => setForm({ ...form, language: e.target.value })} aria-describedby="pool-language-hint" />
+        <datalist id="pool-languages">
+          {fields?.languages.map((l) => <option key={l} value={l} />)}
+        </datalist>
+        <p id="pool-language-hint" className="text-xs text-text-subtle mt-1">{t('languageHint')}</p>
+      </div>
+      {fields?.free_jobs_allowed && (
+        <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-1" checked={form.free}
+            onChange={(e) => setForm({ ...form, free: e.target.checked })} />
+          <span>{t('free')}<span className="block text-xs text-text-subtle">{t('freeHint')}</span></span>
+        </label>
+      )}
       <div className="flex flex-wrap gap-3">
-        <div>
-          <label htmlFor="pool-fee" className="label-base">{t('fee')}</label>
-          <input id="pool-fee" inputMode="decimal" className="input-base w-32" value={form.fee}
-            onChange={(e) => setForm({ ...form, fee: e.target.value })} aria-describedby="pool-fee-hint" />
-        </div>
+        {!form.free && (
+          <div>
+            <label htmlFor="pool-fee" className="label-base">{t('fee')}</label>
+            <input id="pool-fee" inputMode="decimal" className="input-base w-32" value={form.fee}
+              onChange={(e) => setForm({ ...form, fee: e.target.value })} aria-describedby="pool-fee-hint" />
+          </div>
+        )}
         <div>
           <label htmlFor="pool-days" className="label-base">{t('days')}</label>
           <input id="pool-days" type="number" min={1} max={365} className="input-base w-24" value={form.days}
             onChange={(e) => setForm({ ...form, days: e.target.value })} />
         </div>
       </div>
-      <p id="pool-fee-hint" className="text-xs text-text-subtle">
-        {chosen
-          ? t('suggested', { min: usd(chosen.suggested_min_cents), max: usd(chosen.suggested_max_cents), floor: usd(floor) })
-          : t('floor', { floor: usd(floor) })}
-      </p>
+      {!form.free && (
+        <p id="pool-fee-hint" className="text-xs text-text-subtle">
+          {chosen
+            ? t('suggested', { min: usd(chosen.suggested_min_cents), max: usd(chosen.suggested_max_cents), floor: usd(floor) })
+            : t('floor', { floor: usd(floor) })}
+        </p>
+      )}
       <p className="notice notice-info">{t('countryNote')}</p>
       <button type="submit" className="btn-primary" disabled={busy || !fields}>{busy ? t('posting') : t('post')}</button>
       {error && <p role="alert" className="text-danger">{error}</p>}

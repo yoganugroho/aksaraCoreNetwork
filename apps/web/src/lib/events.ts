@@ -42,5 +42,9 @@ export function eventSentence(event: JournalEvent, t: ActivityT): string {
     actor: actorLabel(event.actor, t),
     person: event.payload_names?.user_id ?? t('formerUser'),
     role,
+    // For the select messages: an indexer, how a pool reviewer came, a pool message
+    target: String(event.payload?.target ?? 'other'),
+    via: String(event.payload?.via ?? 'other'),
+    message: String(event.payload?.type ?? 'other').replaceAll('.', '_'),
   });
 }

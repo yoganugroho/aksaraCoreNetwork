@@ -1,6 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { cookies } from 'next/headers';
-import type { ManuscriptList, ManuscriptDetail, PublicJournal, UserMe } from './api';
+import type { ManuscriptList, ManuscriptDetail, PublicJournal, PublicPublisher, UserMe } from './api';
 import type { PublicArticle, PublicIssue } from './article-meta';
 import { DEMO_DISABLED, type DemoStatus } from './demo';
 
@@ -106,6 +106,22 @@ export async function getPublicJournal(shortName: string): Promise<PublicJournal
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`HTTP Error ${response.status}`);
   return response.json();
+}
+
+/**
+ * The publisher portal (profile and every journal), cached for a minute. Null
+ * when the API can't be reached: `/` then keeps the Aksara page.
+ */
+export async function getPublisher(): Promise<PublicPublisher | null> {
+  try {
+    const response = await fetch(`${API_URL}/public/publisher`, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(2000),
+    });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

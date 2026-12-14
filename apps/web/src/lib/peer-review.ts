@@ -45,6 +45,8 @@ export interface Assignment {
   reminders_sent: number;
   /** A reviewer hired from the pool (pool-connector); absent when the API predates it */
   pool_job_id?: string | null;
+  /** A free pool job (diamond OA): approving pays nothing. */
+  pool_job_free?: boolean;
   /** Set once their one revision was asked for */
   revision_reason?: string | null;
 }

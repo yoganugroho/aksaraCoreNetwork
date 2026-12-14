@@ -6,13 +6,16 @@ Confirming a pool reviewer, and what ARN's funding messages do
   is refused (criterion 3); the authors' excluded list needs the editor to
   confirm, as in `peer-review`. ARN then reveals the journal's name to that
   reviewer and asks the journal to pay; the job awaits funding, with ARN's
-  pay link shown to the journal manager and the EIC.
-- `job.funded`: the reviewer gets a normal `peer-review` invitation, with the
-  job attached. Nothing reaches them before it: no invitation, no review copy
+  pay link shown to the journal manager and the EIC. A free job instead
+  awaits the reviewer's acceptance on ARN; nothing is paid.
+- `job.funded`, or `job.accepted` on a free job: the reviewer gets a normal
+  `peer-review` invitation, with the job attached. Nothing reaches them before it: no invitation, no review copy
   (criterion 4). The rules every invitation keeps still apply; if one fails
   (the round was closed meanwhile, say), nobody is invited and
   `pool_connector.invitation.failed` says why.
 - `job.expired`: the job shows expired; nobody is invited (webhooks.py).
+- `job.cancelled` with `reposted`: the reviewer declined a free job; it is
+  open again with the other applicants (webhooks.py).
 """
 
 from __future__ import annotations
@@ -40,6 +43,12 @@ from app.submissions.service import problem
 
 logger = logging.getLogger(__name__)
 
+# Confirmed, before the reviewer is invited
+CONFIRMED = (
+    PoolJobStatus.AWAITING_FUNDING.value,
+    PoolJobStatus.AWAITING_ACCEPTANCE.value,
+)
+
 
 async def confirm(
     db: AsyncSession,
@@ -52,10 +61,7 @@ async def confirm(
     confirm_warnings: bool,
 ) -> PoolJob:
     m, job = await editor_job(db, manuscript_id, number, job_id, user)
-    if (
-        job.status == PoolJobStatus.AWAITING_FUNDING.value
-        and job.confirmed_reviewer_id == reviewer_id
-    ):
+    if job.status in CONFIRMED and job.confirmed_reviewer_id == reviewer_id:
         return job  # confirmed already: an editor's retry
     if job.status != PoolJobStatus.OPEN.value:
         raise problem(
@@ -96,14 +102,18 @@ async def confirm(
             ) from exc
         raise arn_problem(exc) from exc
 
-    job.status = PoolJobStatus.AWAITING_FUNDING.value
+    job.status = (
+        PoolJobStatus.AWAITING_ACCEPTANCE.value
+        if job.free
+        else PoolJobStatus.AWAITING_FUNDING.value
+    )
     job.confirmed_reviewer_id = reviewer_id
     job.confirmed_orcid = card.get("orcid")
     job.confirmed_name = str(card.get("name") or "")[:300]
     job.confirmed_by = user.id
     job.pay_url = answer.get("pay_url")
-    deadline = answer.get("funding_deadline")
-    job.funding_deadline = datetime.fromisoformat(deadline) if deadline else None
+    job.funding_deadline = _when(answer.get("funding_deadline"))
+    job.acceptance_deadline = _when(answer.get("acceptance_deadline"))
     emit(
         db,
         JOB_CONFIRMED,
@@ -116,11 +126,27 @@ async def confirm(
     return job
 
 
+def _when(value: str | None) -> datetime | None:
+    return datetime.fromisoformat(value) if value else None
+
+
 async def on_funded(db: AsyncSession, job: PoolJob, event: dict) -> None:
     """ARN's `job.funded` (round 1; add-on rounds are PC8's): invite the
     reviewer through `peer-review`, with the email ARN sends only now."""
     job.status = PoolJobStatus.FUNDED.value
     job.pay_url = None
+    await _invite(db, job, event)
+
+
+async def on_accepted(db: AsyncSession, job: PoolJob, event: dict) -> None:
+    """ARN's `job.accepted`: the reviewer accepted a free job, and is invited
+    as on `job.funded`."""
+    job.status = PoolJobStatus.ACCEPTED.value
+    job.acceptance_deadline = None
+    await _invite(db, job, event)
+
+
+async def _invite(db: AsyncSession, job: PoolJob, event: dict) -> None:
     data = event.get("data") or {}
     if data.get("round", 1) != 1:
         logger.info(
@@ -152,7 +178,7 @@ async def on_funded(db: AsyncSession, job: PoolJob, event: dict) -> None:
 
 
 def _failed(db: AsyncSession, job: PoolJob, rnd: ReviewRound, reason: str) -> None:
-    logger.warning("pool: job %s funded but not invited: %s", job.id, reason)
+    logger.warning("pool: job %s ready but not invited: %s", job.id, reason)
     emit(
         db,
         INVITATION_FAILED,

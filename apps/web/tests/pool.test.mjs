@@ -5,6 +5,7 @@ import { test } from 'node:test';
 
 import { AREAS } from '../src/i18n/areas.ts';
 import {
+  POOL_BADGES,
   arnMessage,
   credentialsProblem,
   dollarsToCents,
@@ -76,7 +77,7 @@ test('keywords: trimmed, blanks dropped, a repeat in any case once', () => {
 });
 
 test('the job form is checked as the API checks it', () => {
-  const ok = { field: 'ecology', keywords: 'soil', fee: '45', days: '21' };
+  const ok = { field: 'ecology', keywords: 'soil', language: 'en', free: false, fee: '45', days: '21' };
   assert.equal(jobProblem(ok, 2000), null);
   assert.equal(jobProblem({ ...ok, field: '' }, 2000), 'needField');
   assert.equal(jobProblem({ ...ok, keywords: ' , ' }, 2000), 'needKeywords');
@@ -88,6 +89,15 @@ test('the job form is checked as the API checks it', () => {
   assert.equal(jobProblem({ ...ok, days: '0' }, 2000), 'badDays');
   assert.equal(jobProblem({ ...ok, days: '366' }, 2000), 'badDays');
   assert.equal(jobProblem({ ...ok, days: '2.5' }, 2000), 'badDays');
+  assert.equal(jobProblem({ ...ok, language: 'pt-BR' }, 2000), null);
+  assert.equal(jobProblem({ ...ok, language: 'English' }, 2000), 'badLanguage');
+  assert.equal(jobProblem({ ...ok, language: '' }, 2000), 'badLanguage');
+});
+
+test('a free job needs no fee', () => {
+  const free = { field: 'ecology', keywords: 'soil', language: 'id', free: true, fee: '', days: '21' };
+  assert.equal(jobProblem(free, 2000), null);
+  assert.equal(jobProblem({ ...free, free: false }, 2000), 'badFee');
 });
 
 test('pool actions: approve or revise a submitted pool review; after the revision, approve or reject', () => {
@@ -104,11 +114,13 @@ test('a funded job with no invitation in the round is flagged', () => {
   assert.equal(fundedButNotInvited(job, []), true);
   assert.equal(fundedButNotInvited(job, [{ pool_job_id: null }, { pool_job_id: 'job' }]), false);
   assert.equal(fundedButNotInvited({ ...job, status: 'AWAITING_FUNDING' }, []), false);
+  assert.equal(fundedButNotInvited({ ...job, status: 'ACCEPTED' }, []), true);
+  assert.equal(fundedButNotInvited({ ...job, status: 'AWAITING_ACCEPTANCE' }, []), false);
 });
 
 test('every job status has a label, and the manuscript pages get the pool messages', () => {
   const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
-  for (const s of ['OPEN', 'AWAITING_FUNDING', 'FUNDED', 'DONE', 'EXPIRED', 'CANCELLED']) {
+  for (const s of Object.keys(POOL_BADGES)) {
     assert.ok(messages.pool.round.status[s], s);
   }
   assert.ok(AREAS['dashboard/manuscripts'].includes('pool'));

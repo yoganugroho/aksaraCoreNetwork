@@ -3,13 +3,19 @@ pool-connector event types (SPEC-pool-connector R2, R6). Ids and values
 only, staff-only (SPEC-events R1).
 """
 
-from app.events.registry import INT, UUID, enum_of, register_event_type
+from app.events.registry import BOOL, INT, UUID, enum_of, register_event_type
 
 JOB_POSTED = "pool_connector.job.posted"
 
 register_event_type(
     JOB_POSTED,
-    {"pool_job_id": UUID, "round_id": UUID, "fee_cents": INT, "deadline_days": INT},
+    {
+        "pool_job_id": UUID,
+        "round_id": UUID,
+        "free": BOOL,
+        "fee_cents": INT,  # 0 on a free job
+        "deadline_days": INT,
+    },
 )
 
 # A reviewer applied on ARN, or accepted an invitation (R3): the round's
@@ -31,6 +37,7 @@ register_event_type(
         "type": enum_of(
             "application.received",
             "job.funded",
+            "job.accepted",
             "job.expired",
             "job.cancelled",
             "payout.sent",
@@ -39,11 +46,13 @@ register_event_type(
     },
 )
 
-# The editor confirmed a pool reviewer; the job awaits funding (R4)
+# The editor confirmed a pool reviewer; the job awaits funding, or the
+# reviewer's acceptance if free (R4)
 JOB_CONFIRMED = "pool_connector.job.confirmed"
 register_event_type(JOB_CONFIRMED, {"pool_job_id": UUID})
 
-# ARN said the job is funded, but peer-review wouldn't invite the reviewer
+# ARN said the job is funded (or a free one accepted), but peer-review
+# wouldn't invite the reviewer
 INVITATION_FAILURE_REASONS = (
     "round-closed",
     "review-copy-not-released",

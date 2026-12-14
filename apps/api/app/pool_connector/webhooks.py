@@ -39,16 +39,17 @@ from app.models.pool import (
 )
 from app.pool_connector.client import ArnClient, ArnError
 from app.pool_connector.events import APPLICATION_RECEIVED, MESSAGE_HANDLED
-from app.pool_connector.funding import on_funded
+from app.pool_connector.funding import on_accepted, on_funded
 
 logger = logging.getLogger(__name__)
 
 TOLERANCE_SECONDS = 300
 
-# The six event types in ARN's contract
+# The event types in ARN's contract
 TYPES = (
     "application.received",
     "job.funded",
+    "job.accepted",
     "job.expired",
     "job.cancelled",
     "payout.sent",
@@ -111,12 +112,29 @@ def _set(state: PoolJobStatus) -> Handler:
     return set_state
 
 
+async def _cancelled(db: AsyncSession, job: PoolJob, event: dict) -> None:
+    """Closed; or, `reposted` (a reviewer declined a free job), open again
+    with the other applicants, so the editor can confirm another."""
+    if not (event.get("data") or {}).get("reposted"):
+        job.status = PoolJobStatus.CANCELLED.value
+        return
+    job.status = PoolJobStatus.OPEN.value
+    job.confirmed_reviewer_id = None
+    job.confirmed_orcid = None
+    job.confirmed_name = None
+    job.confirmed_by = None
+    job.pay_url = None
+    job.funding_deadline = None
+    job.acceptance_deadline = None
+
+
 # What each event does to the job. PC8 adds rounds and payouts.
 HANDLERS: dict[str, Handler] = {
     "application.received": _application,
     "job.funded": on_funded,
+    "job.accepted": on_accepted,
     "job.expired": _set(PoolJobStatus.EXPIRED),
-    "job.cancelled": _set(PoolJobStatus.CANCELLED),
+    "job.cancelled": _cancelled,
     "payout.sent": _nothing,
     "dispute.opened": _nothing,
 }

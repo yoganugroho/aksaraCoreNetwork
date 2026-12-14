@@ -43,6 +43,7 @@ from app.routers import (
     production,
     public_articles,
     public_journals,
+    publisher,
     publishing,
     review_actions,
     reviewer_portal,
@@ -58,7 +59,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Aksara Core Network API",
         description="AI-Native Journal Management System — Aksara Core Network",
-        version="0.1.0",
+        version="1.1.0",
         docs_url="/docs" if settings.debug else None,
         redoc_url="/redoc" if settings.debug else None,
     )
@@ -129,6 +130,7 @@ def create_app() -> FastAPI:
     app.include_router(journal_site.router)
     app.include_router(public_journals.router)
     app.include_router(public_journals.domains_router)
+    app.include_router(publisher.router)
     app.include_router(journal_ai_providers.router)
     app.include_router(orcid.router)
     app.include_router(demo.router)
@@ -172,7 +174,7 @@ def create_app() -> FastAPI:
 
     @app.get("/health", tags=["health"])
     async def health_check() -> dict[str, str]:
-        return {"status": "ok", "version": "0.1.0"}
+        return {"status": "ok", "version": "1.1.0"}
 
     return app
 

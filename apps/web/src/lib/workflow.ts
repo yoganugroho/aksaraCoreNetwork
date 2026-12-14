@@ -248,6 +248,8 @@ function sentence(
     editor: names.editor_id ?? t('someEditor'),
     number: payload.number != null ? String(payload.number) : 'none',
     lead: payload.is_lead ? 'yes' : 'no',
+    free: payload.free ? 'yes' : 'no',
+    decision: typeof payload.type === 'string' ? payload.type : 'other',
   };
   return actor && t.has(`events.${k}.active`) ? t(`events.${k}.active`, values) : t(`events.${k}.passive`, values);
 }

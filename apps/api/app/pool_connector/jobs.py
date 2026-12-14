@@ -8,9 +8,10 @@ author of the manuscript can't see it as staff, so gets 404, as in
 funded job turns into a normal `peer-review` invitation (R4).
 
 The request to ARN is the listing (`schemas_listing.Listing`) and nothing
-else: the editor's field, keywords, fee and deadline, a job id made here,
-and the journal's country as ARN holds it (from ARN's ping with the
-journal's key). The row is written only once ARN has the job.
+else: the editor's field, keywords, the manuscript's language, fee (or free)
+and deadline, a job id made here, and the journal's country as ARN holds it
+(from ARN's ping with the journal's key). Only a journal ARN allows free jobs
+can post one; ARN checks that. The row is written only once ARN has the job.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from app.events import Actor, emit
 from app.files.review_copy import is_releasable
 from app.models.contributor import Contributor
 from app.models.file import File
+from app.models.journal import Journal
 from app.models.journal_membership import RoleEnum
 from app.models.manuscript import Manuscript
 from app.models.pool import PoolJob, PoolJobStatus
@@ -88,7 +90,9 @@ async def post_job(
     *,
     field: str,
     keywords: list[str],
-    fee_cents: int,
+    language: str,
+    free: bool,
+    fee_cents: int | None,
     deadline_days: int,
 ) -> PoolJob:
     m, rnd = await editor_round(db, manuscript_id, number, user)
@@ -114,12 +118,12 @@ async def post_job(
             field=field,
             keywords=keywords,
             country=country,
+            language=language,
+            free=free,
             fee_cents=fee_cents,
             deadline_days=deadline_days,
         )
-        answer = await arn.request(
-            "POST", "/jobs", json=listing.model_dump(mode="json")
-        )
+        answer = await arn.request("POST", "/jobs", json=listing.to_arn())
     except ArnError as exc:
         raise arn_problem(exc) from exc
     except ValidationError as exc:
@@ -134,6 +138,8 @@ async def post_job(
         field=listing.field,
         keywords=listing.keywords,
         country=listing.country,
+        language=listing.language,
+        free=listing.free,
         fee_cents=listing.fee_cents,
         deadline_days=listing.deadline_days,
         status=PoolJobStatus(str(answer.get("status", "open")).upper()).value,
@@ -149,7 +155,8 @@ async def post_job(
         payload={
             "pool_job_id": job.id,
             "round_id": rnd.id,
-            "fee_cents": job.fee_cents,
+            "free": job.free,
+            "fee_cents": job.fee_cents or 0,
             "deadline_days": job.deadline_days,
         },
     )
@@ -288,13 +295,19 @@ async def search(
 
 
 async def fields(db: AsyncSession, journal_id: uuid.UUID) -> dict:
-    """ARN's fixed field list, each with its suggested fee range, and the
-    floor: what the job form offers (R2)."""
+    """What the job form offers (R2): ARN's fixed field list, each with its
+    suggested fee range, and the floor; whether ARN lets this journal post
+    free jobs; and the journal's languages, for the manuscript's language."""
     try:
         arn = await ArnClient.for_journal(db, journal_id)
-        return await arn.request("GET", "/fields")
+        found = await arn.request("GET", "/fields")
+        allowed = (await arn.request("GET", "/ping")).get("free_jobs_allowed")
     except ArnError as exc:
         raise arn_problem(exc) from exc
+    journal = await db.get(Journal, journal_id)
+    languages = [journal.primary_language] if journal.primary_language else []
+    languages += [lang for lang in journal.other_languages if lang not in languages]
+    return {**found, "free_jobs_allowed": allowed is True, "languages": languages}
 
 
 # Who sees "Pay on ARN" (R4): the people who can get the journal to pay

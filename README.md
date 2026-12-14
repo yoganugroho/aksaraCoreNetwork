@@ -112,6 +112,7 @@ Please report vulnerabilities privately, not in a public issue. See [`SECURITY.m
 - [`docs/deploy-dokploy.md`](docs/deploy-dokploy.md): deploy on Dokploy from GitHub
 - [`docs/self-hosting.md`](docs/self-hosting.md): install on your own server, email, backups, upgrades
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): setup, tests, and how to propose a change
+- [`CHANGELOG.md`](CHANGELOG.md): what changed in each version, and the steps to take when you upgrade
 
 ---
 

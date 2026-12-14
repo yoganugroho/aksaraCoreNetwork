@@ -163,6 +163,7 @@
     "journalNotFound": "Journal not found",
     "summaryFallback": "{journal}, a peer-reviewed journal.",
     "logoAlt": "{journal} logo",
+    "poweredBy": "Powered by",
     "issn": "ISSN {issns}",
     "issnKind": "{issn} ({kind, select, print {print} other {online}})",
     "nav": {
@@ -1207,6 +1208,48 @@
         "active": "{number, select, none {{actor} reopened a review round} other {{actor} reopened review round {number}}}",
         "passive": "A review round reopened"
       },
+      "peer_review_assignment_invited": {
+        "active": "{actor} invited a reviewer",
+        "passive": "A reviewer was invited"
+      },
+      "peer_review_assignment_accepted": {
+        "active": "{actor} accepted the invitation to review",
+        "passive": "A reviewer accepted the invitation"
+      },
+      "peer_review_assignment_declined": {
+        "active": "{actor} declined the invitation to review",
+        "passive": "A reviewer declined the invitation"
+      },
+      "peer_review_assignment_cancelled": {
+        "active": "{actor} cancelled a review invitation",
+        "passive": "A review invitation was cancelled"
+      },
+      "peer_review_assignment_extended": {
+        "active": "{actor} extended a review deadline",
+        "passive": "A review deadline was extended"
+      },
+      "peer_review_assignment_expired": {
+        "passive": "A review invitation expired unanswered"
+      },
+      "peer_review_review_submitted": {
+        "active": "{actor} submitted a review",
+        "passive": "A review was submitted"
+      },
+      "peer_review_review_reopened": {
+        "active": "{actor} asked for one revision of a pool review",
+        "passive": "A pool review was reopened for one revision"
+      },
+      "pool_connector_job_posted": {
+        "active": "{free, select, yes {{actor} posted a free job to the reviewer pool} other {{actor} posted a job to the reviewer pool}}",
+        "passive": "{free, select, yes {A free job was posted to the reviewer pool} other {A job was posted to the reviewer pool}}"
+      },
+      "pool_connector_job_confirmed": {
+        "active": "{actor} confirmed a reviewer from the pool",
+        "passive": "A reviewer from the pool was confirmed"
+      },
+      "pool_connector_invitation_failed": {
+        "passive": "A reviewer from the pool couldn't be invited"
+      },
       "files_file_uploaded": {
         "active": "{actor} uploaded a file",
         "passive": "A file was uploaded"
@@ -1221,6 +1264,66 @@
       },
       "files_review_copy_failed": {
         "passive": "The review copy couldn’t be made"
+      },
+      "decisions_decision_sent": {
+        "active": "{decision, select, ACCEPT {{actor} sent the decision: accept} MINOR_REVISION {{actor} sent the decision: minor revision} MAJOR_REVISION {{actor} sent the decision: major revision} REJECT {{actor} sent the decision: reject} other {{actor} sent a decision}}",
+        "passive": "{decision, select, ACCEPT {A decision was sent: accept} MINOR_REVISION {A decision was sent: minor revision} MAJOR_REVISION {A decision was sent: major revision} REJECT {A decision was sent: reject} other {A decision was sent}}"
+      },
+      "production_copyedit_sent": {
+        "active": "{actor} sent the copyedited manuscript to the author",
+        "passive": "The copyedited manuscript was sent to the author"
+      },
+      "production_copyedit_approved": {
+        "active": "{actor} approved the copyedit",
+        "passive": "The copyedit was approved"
+      },
+      "production_copyedit_changes_requested": {
+        "active": "{actor} asked for changes to the copyedit",
+        "passive": "Changes to the copyedit were requested"
+      },
+      "production_copyedit_skipped": {
+        "active": "{actor} skipped copyediting",
+        "passive": "Copyediting was skipped"
+      },
+      "production_galley_uploaded": {
+        "active": "{actor} uploaded a galley",
+        "passive": "A galley was uploaded"
+      },
+      "production_proof_requested": {
+        "active": "{actor} sent proofs to the author",
+        "passive": "Proofs were sent to the author"
+      },
+      "production_proof_approved": {
+        "active": "{actor} approved the proofs",
+        "passive": "The proofs were approved"
+      },
+      "production_proof_corrections_sent": {
+        "active": "{actor} sent proof corrections",
+        "passive": "Proof corrections were sent"
+      },
+      "production_proof_signed_off": {
+        "active": "{actor} signed off the proofs",
+        "passive": "The proofs were signed off"
+      },
+      "publishing_article_scheduled": {
+        "active": "{actor} scheduled the article for publication",
+        "passive": "The article was scheduled for publication"
+      },
+      "publishing_article_unscheduled": {
+        "active": "{actor} took the article off the schedule",
+        "passive": "The article was taken off the schedule"
+      },
+      "publishing_article_published": {
+        "active": "{actor} published the article",
+        "passive": "The article was published"
+      },
+      "publishing_article_updated": {
+        "active": "{actor} edited the article's details",
+        "passive": "The article's details were edited"
+      },
+      "publishing_article_withdrawn": {
+        "active": "{actor} withdrew the article",
+        "passive": "The article was withdrawn"
       }
     }
   },
@@ -2351,7 +2454,19 @@
       "journal_access_membership_removed": "{actor} removed {person} as {role}",
       "journal_access_membership_force_removed": "{actor} removed {person}, the journal’s last {role} (admin override)",
       "journal_access_platform_admin_granted": "{person} was made a platform admin",
-      "journal_access_platform_admin_revoked": "{person} is no longer a platform admin"
+      "journal_access_platform_admin_revoked": "{person} is no longer a platform admin",
+      "ai_gateway_provider_config_added": "{actor} added an AI provider",
+      "ai_gateway_provider_config_removed": "{actor} removed an AI provider",
+      "apc_settings_changed": "{actor} changed the APC and payment details",
+      "indexing_settings_changed": "{actor} changed the indexing settings",
+      "indexing_deposit_succeeded": "{target, select, CROSSREF {An article was registered with Crossref} DOAJ {An article was sent to DOAJ} other {An article was sent to an indexer}}",
+      "indexing_deposit_failed": "{target, select, CROSSREF {Registering an article with Crossref failed} DOAJ {Sending an article to DOAJ failed} other {Sending an article to an indexer failed}}",
+      "journal_setup_settings_changed": "{actor} changed the journal settings",
+      "journal_setup_ai_policy_changed": "{actor} changed the journal's AI policy",
+      "ojs_import_run_finished": "An OJS import finished",
+      "pool_connector_application_received": "{via, select, invitation {A pool reviewer accepted an invitation to apply} other {A pool reviewer applied to a job}}",
+      "pool_connector_message_handled": "{message, select, job_funded {The reviewer pool: a job was funded} job_accepted {The reviewer pool: a reviewer accepted a free job} job_expired {The reviewer pool: a job expired} job_cancelled {The reviewer pool: a job was cancelled or reopened} payout_sent {The reviewer pool: a reviewer was paid} dispute_opened {The reviewer pool: a dispute was opened} application_received {The reviewer pool: a reviewer applied} other {The reviewer pool sent an update}}",
+      "publishing_issue_published": "{actor} published an issue"
     },
     "loadFailed": "Failed to load the activity.",
     "moreFailed": "Failed to load more activity.",
@@ -2812,37 +2927,52 @@
       "loadFailed": "Could not load this round's pool jobs.",
       "noJobs": "No jobs posted to the reviewer pool for this round.",
       "jobLine": "{field} · {fee} · {days} days · shown as {country}",
+      "freeJob": "Free · diamond OA",
+      "languageLine": " · manuscript in {language}",
       "status": {
         "OPEN": "Open",
         "AWAITING_FUNDING": "Awaiting funding",
         "FUNDED": "Funded",
+        "AWAITING_ACCEPTANCE": "Awaiting acceptance",
+        "ACCEPTED": "Accepted",
         "DONE": "Done",
         "EXPIRED": "Expired",
         "CANCELLED": "Cancelled"
       },
       "awaiting": "{name} is confirmed. The journal pays on ARN before they're invited.",
       "fundBy": " Pay by {date}, or the job expires.",
+      "awaitingAcceptance": "{name} is confirmed. On ARN they now see the journal's name and accept or decline. Nothing is paid.",
+      "acceptBy": " They answer by {date}, or the job expires.",
       "pay": "Pay on ARN",
       "payerOnly": "The journal manager or the editor-in-chief pays on ARN.",
       "funded": "Funded. {name} was invited to review.",
+      "accepted": "Accepted. {name} was invited to review.",
       "notInvited": "Funded, but {name} could not be invited (for example, the round was closed meanwhile). The timeline says why.",
       "expired": "Not funded in time. Nobody was invited.",
+      "expiredFree": "Not accepted in time. Nobody was invited.",
       "showApplicants": "Applicants",
       "hideApplicants": "Hide applicants",
       "loadingApplicants": "Loading applicants…",
       "noApplicants": "No applicants yet.",
       "applicantsFailed": "Could not load the applicants.",
       "record": "{jobs, plural, =0 {no past jobs} one {# past job} other {# past jobs}} · rating {rating}",
+      "reviewsIn": "Reviews in {languages}",
+      "freeJobsBadge": "Takes free jobs",
       "confirm": "Confirm",
       "confirmApplicant": "Confirm {name} for this job? ARN shows them the journal's name and asks the journal to pay.",
+      "confirmFreeApplicant": "Confirm {name} for this free job? ARN shows them the journal's name, and they accept or decline.",
       "confirmWithWarnings": "{warnings} Confirm {name} anyway?",
       "confirmFailed": "Could not confirm the reviewer.",
       "postTitle": "Post a job",
-      "listingNote": "The pool sees only the field, keywords, fee, deadline and the journal's country: no title, abstract, authors or files.",
+      "listingNote": "The pool sees only the field, keywords, the manuscript's language, the fee (or that the job is free), the deadline and the journal's country: no title, abstract, authors or files.",
       "field": "Field",
       "chooseField": "Choose a field…",
       "keywords": "Keywords",
       "keywordsHint": "Up to 5, separated by commas. Reviewers see exactly these, so don't copy anything that identifies the manuscript.",
+      "language": "Manuscript's language",
+      "languageHint": "A language code such as en, id or pt-BR. Reviewers see it with the job; nobody is filtered by it.",
+      "free": "Free job (diamond OA)",
+      "freeHint": "The reviewer volunteers and nothing is paid. ARN allows this because the journal declared that it charges no APC.",
       "fee": "Fee (USD)",
       "days": "Deadline (days)",
       "suggested": "ARN suggests {min}–{max} for this field. The minimum is {floor}.",
@@ -2856,6 +2986,7 @@
       "needField": "Choose a field.",
       "needKeywords": "Add at least one keyword.",
       "tooManyKeywords": "Use 5 keywords at most.",
+      "badLanguage": "Enter the language as a code, for example en, id or pt-BR.",
       "badFee": "Enter the fee in dollars, for example 45 or 45.50.",
       "feeBelowFloor": "The fee must be at least {floor}.",
       "badDays": "The deadline is 1 to 365 days.",
@@ -2896,7 +3027,17 @@
       "needReason": "Give a reason.",
       "confirmReject": "Reject this review? Nothing is paid for this round and the journal is refunded under ARN's rules.",
       "cancel": "Cancel",
-      "failed": "The action failed."
+      "failed": "The action failed.",
+      "free": {
+        "actions": {
+          "approve": "Approve"
+        },
+        "done": {
+          "approve": "Approved. It counts in the reviewer's record on ARN.",
+          "reject": "Rejected."
+        },
+        "confirmReject": "Reject this review?"
+      }
     }
   },
   "demo": {
@@ -2943,6 +3084,54 @@
         "point2": "Follow your submissions and read decision letters",
         "point3": "Write the review you’ve been invited to"
       }
+    }
+  },
+  "publisher": {
+    "portal": {
+      "defaultName": "Journals",
+      "logoAlt": "{name} logo",
+      "signIn": "Sign in",
+      "journals": "Journals",
+      "count": "{count, plural, one {# journal} other {# journals}}",
+      "empty": "No journals yet",
+      "emptyHint": "Journals published here will be listed on this page.",
+      "ownSite": "(own website)",
+      "contact": "Contact",
+      "website": "Website",
+      "metaDescription": "Journals published by {name}."
+    },
+    "admin": {
+      "title": "Publisher portal",
+      "intro": "The public page that lists every journal on this install, at /journals. These details appear on it.",
+      "preview": "Open the portal",
+      "name": "Publisher name",
+      "about": "About",
+      "aboutHelp": "A short description shown under the name. Up to 2000 characters.",
+      "contactEmail": "Contact email",
+      "websiteUrl": "Website",
+      "websiteHelp": "A full address, like https://press.example.org",
+      "accent": "Accent colour",
+      "accentHelp": "Used for links and buttons. Must be dark enough to read on a light page (4.5:1).",
+      "accentClear": "Use the default colour",
+      "homePage": "Home page",
+      "homePageHelp": "What visitors see at this install's main address.",
+      "home": {
+        "MARKETING": "The Aksara Core Network page",
+        "PORTAL": "The publisher portal"
+      },
+      "logo": "Logo",
+      "logoHelp": "PNG, JPEG or WebP, up to 1 MB. Resized to at most 800 px.",
+      "logoNone": "No logo yet",
+      "logoUpload": "Upload logo",
+      "logoReplace": "Replace logo",
+      "logoRemove": "Remove logo",
+      "uploading": "Uploading…",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "loadFailed": "Couldn't load the publisher details",
+      "saveFailed": "Couldn't save the publisher details",
+      "uploadFailed": "Couldn't upload the logo"
     }
   }
 }

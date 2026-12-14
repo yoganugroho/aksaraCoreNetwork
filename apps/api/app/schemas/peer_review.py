@@ -61,6 +61,8 @@ class AssignmentView(BaseModel):
     # A reviewer hired from the pool (pool-connector), and the reason given
     # when their one revision was asked for
     pool_job_id: uuid.UUID | None = None
+    # A free pool job (diamond OA): approving pays nothing
+    pool_job_free: bool = False
     revision_reason: str | None = None
 
 

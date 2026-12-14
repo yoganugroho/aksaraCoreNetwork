@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     # App
     debug: bool = False
     app_name: str = "Aksara Core Network API"
-    api_version: str = "0.1.0"
+    api_version: str = "1.1.0"
 
     # Database
     database_url: str

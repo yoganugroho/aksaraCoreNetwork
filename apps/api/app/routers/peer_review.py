@@ -27,6 +27,7 @@ from app.files.review_copy import is_releasable
 from app.files.service import download_name
 from app.models.file import File
 from app.models.manuscript_version import ManuscriptVersion
+from app.models.pool import PoolJob
 from app.models.review_assignment import AssignmentStatus, ReviewAssignment
 from app.models.review_round import ReviewRound
 from app.peer_review import invitations, reviews, rounds
@@ -159,7 +160,9 @@ async def reopen_round(
 # ── Invitations (R2) ────────────────────────────────────────────────────────
 
 
-def _assignment_view(a: ReviewAssignment, alias: int | None) -> AssignmentView:
+def _assignment_view(
+    a: ReviewAssignment, alias: int | None, *, free: bool = False
+) -> AssignmentView:
     return AssignmentView(
         id=a.id,
         invited_email=a.invited_email,
@@ -174,6 +177,7 @@ def _assignment_view(a: ReviewAssignment, alias: int | None) -> AssignmentView:
         suggested_alternate=a.suggested_alternate,
         reminders_sent=a.reminders_sent,
         pool_job_id=a.pool_job_id,
+        pool_job_free=free,
         revision_reason=a.revision_reason,
     )
 
@@ -189,7 +193,17 @@ async def list_invitations(
     db: AsyncSession = Depends(get_db),
 ) -> list[AssignmentView]:
     rows = await invitations.list_invitations(db, manuscript_id, number, user)
-    return [_assignment_view(a, alias) for a, alias in rows]
+    jobs = {a.pool_job_id for a, _ in rows if a.pool_job_id}
+    free = (
+        set(
+            await db.scalars(
+                select(PoolJob.id).where(PoolJob.id.in_(jobs), PoolJob.free)
+            )
+        )
+        if jobs
+        else set()
+    )
+    return [_assignment_view(a, alias, free=a.pool_job_id in free) for a, alias in rows]
 
 
 @router.post(

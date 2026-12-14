@@ -24,6 +24,7 @@ NOW = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
 JOB = {
     "field": "social_sciences",
     "keywords": ["assessment"],
+    "language": "en",
     "fee_cents": 2000,
     "deadline_days": 21,
 }

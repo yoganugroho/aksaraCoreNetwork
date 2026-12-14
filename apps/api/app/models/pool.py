@@ -3,7 +3,8 @@ The reviewer pool connection (SPEC-pool-connector; task PC1): ARN's address,
 each journal's ARN key, the jobs this install posted to ARN, and the ARN
 events already handled. Behind `feature_reviewer_pool`.
 
-This module holds no money: a fee is a number to display. Keys and webhook
+This module holds no money: a fee is a number to display, and a free job
+has none. Keys and webhook
 secrets are encrypted with ENCRYPTION_KEY (app/core/secrets.py) and never
 returned.
 """
@@ -15,6 +16,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -88,6 +90,9 @@ class PoolJobStatus(str, enum.Enum):
     OPEN = "OPEN"
     AWAITING_FUNDING = "AWAITING_FUNDING"
     FUNDED = "FUNDED"
+    # A free job (contract 0.2.0): confirmed, then accepted by the reviewer
+    AWAITING_ACCEPTANCE = "AWAITING_ACCEPTANCE"
+    ACCEPTED = "ACCEPTED"
     EXPIRED = "EXPIRED"
     CANCELLED = "CANCELLED"
     DONE = "DONE"
@@ -104,7 +109,12 @@ class PoolJob(Base):
     __tablename__ = "pool_jobs"
     __table_args__ = (
         CheckConstraint(f"status IN ({_JOB_STATUSES})", name="ck_pool_jobs_status"),
-        CheckConstraint("fee_cents > 0", name="ck_pool_jobs_fee"),
+        # A free job has no fee; a paid one always does
+        CheckConstraint(
+            "(free AND fee_cents IS NULL)"
+            " OR (NOT free AND fee_cents IS NOT NULL AND fee_cents > 0)",
+            name="ck_pool_jobs_fee",
+        ),
         CheckConstraint("deadline_days >= 1", name="ck_pool_jobs_deadline"),
         Index("ix_pool_jobs_journal_id", "journal_id"),
         Index("ix_pool_jobs_round_id", "round_id"),
@@ -127,7 +137,13 @@ class PoolJob(Base):
     field: Mapped[str] = mapped_column(String(40), nullable=False)
     keywords: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
     country: Mapped[str] = mapped_column(String(2), nullable=False)
-    fee_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The manuscript's language (BCP 47); none on jobs posted before 0.2.0
+    language: Mapped[str | None] = mapped_column(String(35), nullable=True)
+    # Free (diamond OA): no fee, nothing paid (contract 0.2.0)
+    free: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    fee_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
     deadline_days: Mapped[int] = mapped_column(Integer, nullable=False)
 
     status: Mapped[str] = mapped_column(
@@ -148,6 +164,10 @@ class PoolJob(Base):
     # ARN's payment page while the job awaits funding, and the deadline (R4)
     pay_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     funding_deadline: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # A free job's deadline for the reviewer to accept
+    acceptance_deadline: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     posted_by: Mapped[uuid.UUID | None] = mapped_column(

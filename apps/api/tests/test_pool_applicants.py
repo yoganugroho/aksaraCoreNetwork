@@ -27,6 +27,7 @@ AUTHOR_ORCID = "0000-0002-1825-0097"
 JOB = {
     "field": "social_sciences",
     "keywords": ["assessment"],
+    "language": "en",
     "fee_cents": 2000,
     "deadline_days": 21,
 }
@@ -203,9 +204,11 @@ async def test_fields_pass_through_for_the_journals_editors(world, db_session):
     body = response.json()
     assert body["floor_cents"] == 2000
     assert {f["id"] for f in body["fields"]} == {"ecology", "economics"}
-    request = world.arn.requests[-1]
-    assert request.url.path == "/api/v1/fields"
-    assert request.headers["authorization"] == f"Bearer {world.arn_journal.key}"
+    # Ours: free jobs (from ARN's ping) and the journal's languages
+    assert (body["free_jobs_allowed"], body["languages"]) == (False, ["en"])
+    fields, ping = world.arn.requests[-2:]
+    assert (fields.url.path, ping.url.path) == ("/api/v1/fields", "/api/v1/ping")
+    assert fields.headers["authorization"] == f"Bearer {world.arn_journal.key}"
     world.current = world.manager
     assert (await world.client.get(url)).status_code == 403
 

@@ -31,6 +31,7 @@ NOW = datetime.now(UTC)
 JOB = {
     "field": "social_sciences",
     "keywords": ["assessment"],
+    "language": "en",
     "fee_cents": 2000,
     "deadline_days": 21,
 }

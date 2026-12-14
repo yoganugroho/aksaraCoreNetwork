@@ -703,6 +703,49 @@ export const publicJournalsApi = {
   get: (shortName: string) => api.get<PublicJournal>(`/public/journals/${encodeURIComponent(shortName)}`),
 };
 
+export type HomePage = 'MARKETING' | 'PORTAL';
+
+/** The publisher behind this install (GET/PATCH /admin/publisher). */
+export interface Publisher {
+  name: string | null;
+  about: string | null;
+  contact_email: string | null;
+  website_url: string | null;
+  accent: string | null;
+  home_page: HomePage;
+  logo: PublicImage | null;
+}
+
+export interface PortalJournal {
+  name: string;
+  short_name: string;
+  description: string | null;
+  open_for_submissions: boolean;
+  custom_domain: string | null;
+  logo: PublicImage | null;
+}
+
+/** GET /public/publisher: the portal, with every journal on the install. */
+export interface PublicPublisher extends Publisher {
+  journals: PortalJournal[];
+}
+
+/** PATCH body: only the fields sent change; null or '' clears one. */
+export type PublisherUpdate = Partial<Omit<Publisher, 'logo'>>;
+
+export const publisherApi = {
+  get: () => api.get<Publisher>('/admin/publisher'),
+  update: (data: PublisherUpdate) => api.patch<Publisher>('/admin/publisher', data),
+  uploadLogo: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post<Publisher>('/admin/publisher/logo', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  removeLogo: () => api.delete<Publisher>('/admin/publisher/logo'),
+};
+
 export const journalSiteApi = {
   get: (journalId: string) => api.get<SiteView>(`/journals/${journalId}/site`),
   upload: (journalId: string, kind: AssetKind, file: File, onProgress?: (pct: number) => void) => {

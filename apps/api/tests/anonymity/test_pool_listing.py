@@ -25,7 +25,16 @@ from ..pool_world import build, client_for, open_round
 
 AUTHOR = "zqxcanaryauthor"
 JOURNAL = "zqxcanaryjournal"
-ALLOWED = {"job_id", "field", "keywords", "country", "fee_cents", "deadline_days"}
+ALLOWED = {
+    "job_id",
+    "field",
+    "keywords",
+    "country",
+    "language",
+    "free",
+    "fee_cents",
+    "deadline_days",
+}
 CONTRACT = Path(__file__).parents[1] / "fixtures" / "arn_pool_api.yaml"
 
 
@@ -65,6 +74,7 @@ async def test_no_canary_reaches_arn(db_session):
                 json={
                     "field": "engineering",
                     "keywords": ["combustion", "efficiency"],
+                    "language": "en",
                     "fee_cents": 3000,
                     "deadline_days": 14,
                 },

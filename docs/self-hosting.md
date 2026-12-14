@@ -138,6 +138,21 @@ The app doesn't check who owns a domain. Whoever controls its DNS decides whethe
 
 Behind **Dokploy or another proxy** (no bundled Caddy), add a router for each journal domain to the web container and its certificate yourself; the app needs no other change. The web image must be built with `NEXT_PUBLIC_APP_URL` set to `https://<DOMAIN>` (the prod compose file does this), or it can't tell the platform's own address from a journal's.
 
+## Publisher portal
+
+`https://<DOMAIN>/journals` lists every journal on the install, by name. A journal that is closed for submissions is still listed and is marked as not accepting submissions. Each entry links to the journal's own domain if it has one, otherwise to `/j/<short name>`.
+
+A super admin sets up the portal under **Settings → Publisher portal**:
+
+- **Name, about, contact email, website:** shown at the top of the portal and in its footer.
+- **Logo:** PNG, JPEG or WebP, up to 1 MB. It is resized to at most 800 px and stored as WebP, like journal logos.
+- **Accent colour:** used for links and buttons. It must be dark enough to read on a light page (4.5:1), the same rule as for journal sites.
+- **Home page:** what visitors see at `https://<DOMAIN>/`, either the Aksara Core Network page (the default) or the portal.
+
+A change can take up to a minute to appear on the public pages, which cache the publisher's details for 60 seconds. On a demo instance (`FEATURE_DEMO_MODE=true`) `/` always shows the demo launchpad, whatever the home page setting.
+
+The portal and every journal site end with a "Powered by" Aksara Core Network logo.
+
 ## Backups
 
 Three things hold your data: the Postgres database, the file storage volume, and `.env`.
@@ -188,7 +203,7 @@ git pull
 scripts/install.sh
 ```
 
-With an existing `.env` the script asks nothing: it rebuilds the images, applies new migrations and restarts the services. Check the release notes for any new `.env` settings.
+With an existing `.env` the script asks nothing: it rebuilds the images, applies new migrations and restarts the services. Check the [changelog](../CHANGELOG.md) for any new `.env` settings or other upgrade notes.
 
 ## Troubleshooting
 

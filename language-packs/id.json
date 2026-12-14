@@ -2,8 +2,8 @@
   "format": 1,
   "locale": "id",
   "name": "Bahasa Indonesia",
-  "version": "1.0.0",
-  "for_app": "1.2.x",
+  "version": "1.1.0",
+  "for_app": "1.1.x",
   "messages": {
     "auth": {
       "email": "Alamat email",
@@ -169,6 +169,7 @@
       "journalNotFound": "Jurnal tidak ditemukan",
       "summaryFallback": "{journal}, jurnal bertelaah sejawat.",
       "logoAlt": "Logo {journal}",
+      "poweredBy": "Didukung oleh",
       "issn": "ISSN {issns}",
       "issnKind": "{issn} ({kind, select, print {cetak} other {daring}})",
       "nav": {
@@ -1213,6 +1214,48 @@
           "active": "{number, select, none {{actor} membuka kembali putaran telaah} other {{actor} membuka kembali putaran telaah {number}}}",
           "passive": "Putaran telaah dibuka kembali"
         },
+        "peer_review_assignment_invited": {
+          "active": "{actor} mengundang mitra bestari",
+          "passive": "Seorang mitra bestari diundang"
+        },
+        "peer_review_assignment_accepted": {
+          "active": "{actor} menerima undangan menelaah",
+          "passive": "Seorang mitra bestari menerima undangan"
+        },
+        "peer_review_assignment_declined": {
+          "active": "{actor} menolak undangan menelaah",
+          "passive": "Seorang mitra bestari menolak undangan"
+        },
+        "peer_review_assignment_cancelled": {
+          "active": "{actor} membatalkan undangan telaah",
+          "passive": "Undangan telaah dibatalkan"
+        },
+        "peer_review_assignment_extended": {
+          "active": "{actor} memperpanjang tenggat telaah",
+          "passive": "Tenggat telaah diperpanjang"
+        },
+        "peer_review_assignment_expired": {
+          "passive": "Undangan telaah kedaluwarsa tanpa jawaban"
+        },
+        "peer_review_review_submitted": {
+          "active": "{actor} mengirim telaah",
+          "passive": "Sebuah telaah dikirim"
+        },
+        "peer_review_review_reopened": {
+          "active": "{actor} meminta satu revisi atas telaah dari kumpulan",
+          "passive": "Telaah dari kumpulan dibuka kembali untuk satu revisi"
+        },
+        "pool_connector_job_posted": {
+          "active": "{free, select, yes {{actor} mengunggah pekerjaan gratis ke kumpulan mitra bestari} other {{actor} mengunggah pekerjaan ke kumpulan mitra bestari}}",
+          "passive": "{free, select, yes {Pekerjaan gratis diunggah ke kumpulan mitra bestari} other {Pekerjaan diunggah ke kumpulan mitra bestari}}"
+        },
+        "pool_connector_job_confirmed": {
+          "active": "{actor} mengonfirmasi mitra bestari dari kumpulan",
+          "passive": "Mitra bestari dari kumpulan dikonfirmasi"
+        },
+        "pool_connector_invitation_failed": {
+          "passive": "Mitra bestari dari kumpulan tidak dapat diundang"
+        },
         "files_file_uploaded": {
           "active": "{actor} mengunggah berkas",
           "passive": "Sebuah berkas diunggah"
@@ -1227,6 +1270,66 @@
         },
         "files_review_copy_failed": {
           "passive": "Salinan telaah tidak dapat dibuat"
+        },
+        "decisions_decision_sent": {
+          "active": "{decision, select, ACCEPT {{actor} mengirim keputusan: terima} MINOR_REVISION {{actor} mengirim keputusan: revisi minor} MAJOR_REVISION {{actor} mengirim keputusan: revisi mayor} REJECT {{actor} mengirim keputusan: tolak} other {{actor} mengirim keputusan}}",
+          "passive": "{decision, select, ACCEPT {Keputusan dikirim: terima} MINOR_REVISION {Keputusan dikirim: revisi minor} MAJOR_REVISION {Keputusan dikirim: revisi mayor} REJECT {Keputusan dikirim: tolak} other {Keputusan dikirim}}"
+        },
+        "production_copyedit_sent": {
+          "active": "{actor} mengirim hasil penyuntingan naskah kepada penulis",
+          "passive": "Hasil penyuntingan naskah dikirim kepada penulis"
+        },
+        "production_copyedit_approved": {
+          "active": "{actor} menyetujui hasil penyuntingan naskah",
+          "passive": "Hasil penyuntingan naskah disetujui"
+        },
+        "production_copyedit_changes_requested": {
+          "active": "{actor} meminta perubahan pada hasil penyuntingan naskah",
+          "passive": "Perubahan pada hasil penyuntingan naskah diminta"
+        },
+        "production_copyedit_skipped": {
+          "active": "{actor} melewati penyuntingan naskah",
+          "passive": "Penyuntingan naskah dilewati"
+        },
+        "production_galley_uploaded": {
+          "active": "{actor} mengunggah galai",
+          "passive": "Galai diunggah"
+        },
+        "production_proof_requested": {
+          "active": "{actor} mengirim uji baca kepada penulis",
+          "passive": "Uji baca dikirim kepada penulis"
+        },
+        "production_proof_approved": {
+          "active": "{actor} menyetujui uji baca",
+          "passive": "Uji baca disetujui"
+        },
+        "production_proof_corrections_sent": {
+          "active": "{actor} mengirim koreksi uji baca",
+          "passive": "Koreksi uji baca dikirim"
+        },
+        "production_proof_signed_off": {
+          "active": "{actor} mengesahkan uji baca",
+          "passive": "Uji baca disahkan"
+        },
+        "publishing_article_scheduled": {
+          "active": "{actor} menjadwalkan artikel untuk terbit",
+          "passive": "Artikel dijadwalkan untuk terbit"
+        },
+        "publishing_article_unscheduled": {
+          "active": "{actor} membatalkan jadwal terbit artikel",
+          "passive": "Jadwal terbit artikel dibatalkan"
+        },
+        "publishing_article_published": {
+          "active": "{actor} menerbitkan artikel",
+          "passive": "Artikel terbit"
+        },
+        "publishing_article_updated": {
+          "active": "{actor} mengubah rincian artikel",
+          "passive": "Rincian artikel diubah"
+        },
+        "publishing_article_withdrawn": {
+          "active": "{actor} menarik artikel",
+          "passive": "Artikel ditarik"
         }
       }
     },
@@ -2357,7 +2460,19 @@
         "journal_access_membership_removed": "{actor} menghapus {person} sebagai {role}",
         "journal_access_membership_force_removed": "{actor} menghapus {person}, {role} terakhir jurnal ini (pengecualian admin)",
         "journal_access_platform_admin_granted": "{person} dijadikan admin platform",
-        "journal_access_platform_admin_revoked": "{person} bukan lagi admin platform"
+        "journal_access_platform_admin_revoked": "{person} bukan lagi admin platform",
+        "ai_gateway_provider_config_added": "{actor} menambahkan penyedia AI",
+        "ai_gateway_provider_config_removed": "{actor} menghapus penyedia AI",
+        "apc_settings_changed": "{actor} mengubah rincian APC dan pembayaran",
+        "indexing_settings_changed": "{actor} mengubah pengaturan pengindeksan",
+        "indexing_deposit_succeeded": "{target, select, CROSSREF {Sebuah artikel didaftarkan ke Crossref} DOAJ {Sebuah artikel dikirim ke DOAJ} other {Sebuah artikel dikirim ke pengindeks}}",
+        "indexing_deposit_failed": "{target, select, CROSSREF {Pendaftaran artikel ke Crossref gagal} DOAJ {Pengiriman artikel ke DOAJ gagal} other {Pengiriman artikel ke pengindeks gagal}}",
+        "journal_setup_settings_changed": "{actor} mengubah pengaturan jurnal",
+        "journal_setup_ai_policy_changed": "{actor} mengubah kebijakan AI jurnal",
+        "ojs_import_run_finished": "Impor OJS selesai",
+        "pool_connector_application_received": "{via, select, invitation {Mitra bestari dari kumpulan menerima undangan untuk melamar} other {Mitra bestari dari kumpulan melamar sebuah pekerjaan}}",
+        "pool_connector_message_handled": "{message, select, job_funded {Kumpulan mitra bestari: sebuah pekerjaan dibayar} job_accepted {Kumpulan mitra bestari: mitra bestari menerima pekerjaan gratis} job_expired {Kumpulan mitra bestari: sebuah pekerjaan kedaluwarsa} job_cancelled {Kumpulan mitra bestari: sebuah pekerjaan dibatalkan atau dibuka kembali} payout_sent {Kumpulan mitra bestari: honor mitra bestari dibayarkan} dispute_opened {Kumpulan mitra bestari: sengketa diajukan} application_received {Kumpulan mitra bestari: mitra bestari melamar} other {Kumpulan mitra bestari mengirim pembaruan}}",
+        "publishing_issue_published": "{actor} menerbitkan terbitan"
       },
       "loadFailed": "Gagal memuat aktivitas.",
       "moreFailed": "Gagal memuat aktivitas lainnya.",
@@ -2818,37 +2933,52 @@
         "loadFailed": "Pekerjaan kumpulan untuk putaran ini tidak dapat dimuat.",
         "noJobs": "Belum ada pekerjaan yang diunggah ke kumpulan mitra bestari untuk putaran ini.",
         "jobLine": "{field} · {fee} · {days} hari · ditampilkan sebagai {country}",
+        "freeJob": "Gratis · diamond OA",
+        "languageLine": " · naskah berbahasa {language}",
         "status": {
           "OPEN": "Terbuka",
           "AWAITING_FUNDING": "Menunggu pembayaran",
           "FUNDED": "Dibayar",
+          "AWAITING_ACCEPTANCE": "Menunggu persetujuan",
+          "ACCEPTED": "Diterima",
           "DONE": "Selesai",
           "EXPIRED": "Kedaluwarsa",
           "CANCELLED": "Dibatalkan"
         },
         "awaiting": "{name} sudah dikonfirmasi. Jurnal membayar melalui ARN sebelum yang bersangkutan diundang.",
         "fundBy": " Bayar sebelum {date}, atau pekerjaan akan kedaluwarsa.",
+        "awaitingAcceptance": "{name} sudah dikonfirmasi. Di ARN, yang bersangkutan kini melihat nama jurnal lalu menerima atau menolak. Tidak ada pembayaran.",
+        "acceptBy": " Jawaban paling lambat {date}, atau pekerjaan akan kedaluwarsa.",
         "pay": "Bayar di ARN",
         "payerOnly": "Pengelola jurnal atau pemimpin redaksi yang membayar di ARN.",
         "funded": "Dibayar. {name} telah diundang untuk menelaah.",
+        "accepted": "Diterima. {name} telah diundang untuk menelaah.",
         "notInvited": "Dibayar, tetapi {name} tidak dapat diundang (misalnya, putaran sudah ditutup sementara itu). Alasannya tercantum di lini masa.",
         "expired": "Tidak dibayar tepat waktu. Tidak ada yang diundang.",
+        "expiredFree": "Tidak diterima tepat waktu. Tidak ada yang diundang.",
         "showApplicants": "Pelamar",
         "hideApplicants": "Sembunyikan pelamar",
         "loadingApplicants": "Memuat pelamar…",
         "noApplicants": "Belum ada pelamar.",
         "applicantsFailed": "Daftar pelamar tidak dapat dimuat.",
         "record": "{jobs, plural, =0 {belum ada pekerjaan sebelumnya} other {# pekerjaan sebelumnya}} · nilai {rating}",
+        "reviewsIn": "Menelaah dalam bahasa {languages}",
+        "freeJobsBadge": "Menerima pekerjaan gratis",
         "confirm": "Konfirmasi",
         "confirmApplicant": "Konfirmasi {name} untuk pekerjaan ini? ARN akan menunjukkan nama jurnal kepadanya dan meminta jurnal membayar.",
+        "confirmFreeApplicant": "Konfirmasi {name} untuk pekerjaan gratis ini? ARN akan menunjukkan nama jurnal kepadanya, lalu yang bersangkutan menerima atau menolak.",
         "confirmWithWarnings": "{warnings} Tetap konfirmasi {name}?",
         "confirmFailed": "Mitra bestari tidak dapat dikonfirmasi.",
         "postTitle": "Unggah pekerjaan",
-        "listingNote": "Kumpulan hanya melihat bidang, kata kunci, honor, tenggat, dan negara jurnal: tanpa judul, abstrak, penulis, atau berkas.",
+        "listingNote": "Kumpulan hanya melihat bidang, kata kunci, bahasa naskah, honor (atau bahwa pekerjaan ini gratis), tenggat, dan negara jurnal: tanpa judul, abstrak, penulis, atau berkas.",
         "field": "Bidang",
         "chooseField": "Pilih bidang…",
         "keywords": "Kata kunci",
         "keywordsHint": "Maksimal 5, dipisahkan koma. Mitra bestari melihat kata kunci ini apa adanya, jadi jangan salin apa pun yang dapat mengidentifikasi naskah.",
+        "language": "Bahasa naskah",
+        "languageHint": "Kode bahasa seperti en, id, atau pt-BR. Mitra bestari melihatnya bersama pekerjaan; tidak ada yang disaring berdasarkan bahasa.",
+        "free": "Pekerjaan gratis (diamond OA)",
+        "freeHint": "Mitra bestari menelaah secara sukarela dan tidak ada pembayaran. ARN mengizinkannya karena jurnal menyatakan tidak memungut APC.",
         "fee": "Honor (USD)",
         "days": "Tenggat (hari)",
         "suggested": "ARN menyarankan {min}–{max} untuk bidang ini. Minimumnya {floor}.",
@@ -2862,6 +2992,7 @@
         "needField": "Pilih bidang.",
         "needKeywords": "Tambahkan sedikitnya satu kata kunci.",
         "tooManyKeywords": "Gunakan paling banyak 5 kata kunci.",
+        "badLanguage": "Masukkan bahasa sebagai kode, misalnya en, id, atau pt-BR.",
         "badFee": "Masukkan honor dalam dolar, misalnya 45 atau 45.50.",
         "feeBelowFloor": "Honor minimal {floor}.",
         "badDays": "Tenggat 1 sampai 365 hari.",
@@ -2902,7 +3033,17 @@
         "needReason": "Berikan alasan.",
         "confirmReject": "Tolak telaah ini? Tidak ada pembayaran untuk putaran ini dan dana jurnal dikembalikan sesuai aturan ARN.",
         "cancel": "Batal",
-        "failed": "Tindakan gagal."
+        "failed": "Tindakan gagal.",
+        "free": {
+          "actions": {
+            "approve": "Setujui"
+          },
+          "done": {
+            "approve": "Disetujui. Telaah ini tercatat dalam rekam jejak mitra bestari di ARN.",
+            "reject": "Ditolak."
+          },
+          "confirmReject": "Tolak telaah ini?"
+        }
       }
     },
     "demo": {
@@ -2949,6 +3090,54 @@
           "point2": "Memantau naskah Anda dan membaca surat keputusan",
           "point3": "Menulis telaah yang diundangkan kepada Anda"
         }
+      }
+    },
+    "publisher": {
+      "portal": {
+        "defaultName": "Jurnal",
+        "logoAlt": "Logo {name}",
+        "signIn": "Masuk",
+        "journals": "Jurnal",
+        "count": "{count, plural, other {# jurnal}}",
+        "empty": "Belum ada jurnal",
+        "emptyHint": "Jurnal yang diterbitkan di sini akan tercantum di halaman ini.",
+        "ownSite": "(situs sendiri)",
+        "contact": "Kontak",
+        "website": "Situs web",
+        "metaDescription": "Jurnal terbitan {name}."
+      },
+      "admin": {
+        "title": "Portal penerbit",
+        "intro": "Halaman publik di /journals yang mencantumkan setiap jurnal pada instalasi ini. Rincian berikut ditampilkan di sana.",
+        "preview": "Buka portal",
+        "name": "Nama penerbit",
+        "about": "Tentang",
+        "aboutHelp": "Deskripsi singkat di bawah nama. Paling banyak 2000 karakter.",
+        "contactEmail": "Email kontak",
+        "websiteUrl": "Situs web",
+        "websiteHelp": "Alamat lengkap, misalnya https://press.example.org",
+        "accent": "Warna aksen",
+        "accentHelp": "Dipakai untuk tautan dan tombol. Harus cukup gelap agar terbaca di halaman terang (4.5:1).",
+        "accentClear": "Gunakan warna bawaan",
+        "homePage": "Halaman beranda",
+        "homePageHelp": "Apa yang dilihat pengunjung di alamat utama instalasi ini.",
+        "home": {
+          "MARKETING": "Halaman Aksara Core Network",
+          "PORTAL": "Portal penerbit"
+        },
+        "logo": "Logo",
+        "logoHelp": "PNG, JPEG, atau WebP, paling besar 1 MB. Diperkecil menjadi paling lebar 800 px.",
+        "logoNone": "Belum ada logo",
+        "logoUpload": "Unggah logo",
+        "logoReplace": "Ganti logo",
+        "logoRemove": "Hapus logo",
+        "uploading": "Mengunggah…",
+        "save": "Simpan",
+        "saving": "Menyimpan…",
+        "saved": "Tersimpan.",
+        "loadFailed": "Rincian penerbit tidak dapat dimuat",
+        "saveFailed": "Rincian penerbit tidak dapat disimpan",
+        "uploadFailed": "Logo tidak dapat diunggah"
       }
     }
   }

@@ -22,6 +22,7 @@ from .pool_world import build, client_for, open_round
 JOB = {
     "field": "social_sciences",
     "keywords": ["higher education", "assessment"],
+    "language": "en",
     "fee_cents": 2500,
     "deadline_days": 21,
 }
@@ -65,7 +66,10 @@ async def test_the_handling_editor_posts_a_job(world, client, db_session):
     assert post.headers["authorization"] == f"Bearer {world.arn_journal.key}"
     assert json.loads(post.content) == {
         "job_id": body["id"],
-        **{k: JOB[k] for k in ("field", "keywords", "fee_cents", "deadline_days")},
+        **{
+            k: JOB[k]
+            for k in ("field", "keywords", "language", "fee_cents", "deadline_days")
+        },
         "country": "ID",
     }
     job = await db_session.get(PoolJob, uuid.UUID(body["id"]))
@@ -78,6 +82,7 @@ async def test_the_handling_editor_posts_a_job(world, client, db_session):
     assert event.payload == {
         "pool_job_id": body["id"],
         "round_id": body["round_id"],
+        "free": False,
         "fee_cents": 2500,
         "deadline_days": 21,
     }
@@ -126,6 +131,10 @@ async def test_an_editor_who_is_an_author_is_refused(world, client, db_session):
     "change",
     [
         {"fee_cents": 1999},
+        {"fee_cents": None},
+        {"free": True},
+        {"language": "English"},
+        {"language": None},
         {"keywords": []},
         {"keywords": ["a", "b", "c", "d", "e", "f"]},
         {"keywords": ["same", "Same"]},

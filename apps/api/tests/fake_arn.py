@@ -23,15 +23,17 @@ from fastapi.responses import JSONResponse
 from app.pool_connector import client
 
 BASE_URL = "https://arn.test"
-# pool-api.yaml Listing: exactly these, additionalProperties false
-LISTING_FIELDS = {
+# pool-api.yaml Listing: these, additionalProperties false; a paid job adds
+# fee_cents, a free one sends free: true and no fee
+LISTING_REQUIRED = {
     "job_id",
     "field",
     "keywords",
     "country",
-    "fee_cents",
+    "language",
     "deadline_days",
 }
+LISTING_FIELDS = LISTING_REQUIRED | {"free", "fee_cents"}
 
 
 @dataclass
@@ -41,6 +43,8 @@ class ArnJournal:
     country: str
     key: str
     webhook_secret: str
+    # The account declared the journal charges no APC (pool-api.yaml ping)
+    free_jobs_allowed: bool = False
 
 
 @dataclass
@@ -116,15 +120,22 @@ class FakeArn:
             extra = set(body) - LISTING_FIELDS
             if extra:
                 return _error(422, "unknown_field", f"Not allowed: {sorted(extra)}")
-            missing = LISTING_FIELDS - set(body)
+            missing = LISTING_REQUIRED - set(body)
             if missing:
                 return _error(422, "validation_error", f"Missing: {sorted(missing)}")
-            if body["fee_cents"] < 2000:
+            free = body.get("free", False)
+            if free == ("fee_cents" in body):
+                return _error(422, "validation_error", "Free, or a fee: one of them.")
+            if free and not journal.free_jobs_allowed:
+                return _error(422, "free_jobs_not_allowed", "No free jobs here.")
+            if not free and body["fee_cents"] < 2000:
                 return _error(422, "fee_below_floor", "The fee is below the floor.")
             job = {
                 "job_id": body["job_id"],
                 "status": "open",
-                "fee_cents": body["fee_cents"],
+                "free": free,
+                "language": body["language"],
+                "fee_cents": body.get("fee_cents"),
                 "confirmed_reviewer_id": None,
                 "rounds": [],
                 "dispute_open": False,
@@ -157,6 +168,11 @@ class FakeArn:
             if set(body) != {"reviewer_id"}:
                 return _error(422, "unknown_field", "Only reviewer_id.")
             pair = (job_id, body["reviewer_id"])
+            reviewer = next(
+                (r for r in self.reviewers if r["reviewer_id"] == pair[1]), None
+            )
+            if self._free(job_id) and reviewer and not reviewer["free_jobs"]:
+                return _error(409, "not_available_for_free", "Not for free jobs.")
             if pair in self.invited:
                 return _error(409, "already_invited", "Already invited.")
             self.invited.append(pair)
@@ -172,15 +188,22 @@ class FakeArn:
             if body.get("reviewer_id") not in ids:
                 return _error(409, "not_an_applicant", "Not an applicant.")
             self.confirmed[job_id] = body["reviewer_id"]
+            if self._free(job_id):
+                return {
+                    **self._job(job_id),
+                    "status": "awaiting_acceptance",
+                    "confirmed_reviewer_id": body["reviewer_id"],
+                    "pay_url": None,
+                    "acceptance_deadline": "2026-11-23T12:00:00+00:00",
+                    "rounds": [{"round": 1, "status": "awaiting_acceptance"}],
+                }
             return {
-                "job_id": job_id,
+                **self._job(job_id),
                 "status": "awaiting_funding",
-                "fee_cents": self.jobs[job_id][1]["fee_cents"],
                 "confirmed_reviewer_id": body["reviewer_id"],
                 "pay_url": f"{BASE_URL}/publisher/pay/{job_id}",
                 "funding_deadline": "2026-11-23T12:00:00+00:00",
                 "rounds": [{"round": 1, "status": "awaiting_funding"}],
-                "dispute_open": False,
             }
 
         def review_call(name: str):
@@ -194,11 +217,8 @@ class FakeArn:
                     status, code = self.refuse[name]
                     return _error(status, code, "Refused.")
                 return {
-                    "job_id": job_id,
+                    **self._job(job_id),
                     "status": self.job_status.get((name, job_id), "funded"),
-                    "fee_cents": self.jobs[job_id][1]["fee_cents"],
-                    "rounds": [],
-                    "dispute_open": False,
                 }
 
             return handler
@@ -280,9 +300,28 @@ class FakeArn:
             journal = journal_of(request)
             if isinstance(journal, JSONResponse):
                 return journal
-            return {"journal_name": journal.name, "journal_country": journal.country}
+            return {
+                "journal_name": journal.name,
+                "journal_country": journal.country,
+                "free_jobs_allowed": journal.free_jobs_allowed,
+            }
 
         return app
+
+    def _free(self, job_id: str) -> bool:
+        return bool(self.jobs[job_id][1].get("free"))
+
+    def _job(self, job_id: str) -> dict:
+        """The job's own fields (pool-api.yaml Job), as listed."""
+        listing = self.jobs[job_id][1]
+        return {
+            "job_id": job_id,
+            "free": self._free(job_id),
+            "language": listing["language"],
+            "fee_cents": listing.get("fee_cents"),
+            "rounds": [],
+            "dispute_open": False,
+        }
 
 
 def _error(status: int, code: str, message: str) -> JSONResponse:
@@ -325,7 +364,9 @@ def signed(secret: str, body: dict, timestamp: int) -> tuple[bytes, dict]:
     return raw, headers
 
 
-def card(name: str, orcid: str, topics: list[str] | None = None) -> dict:
+def card(
+    name: str, orcid: str, topics: list[str] | None = None, *, free_jobs: bool = False
+) -> dict:
     """A pool reviewer as ARN describes them (pool-api.yaml Reviewer)."""
     import uuid
 
@@ -336,6 +377,8 @@ def card(name: str, orcid: str, topics: list[str] | None = None) -> dict:
         "bio": "Reviews things.",
         "topics": topics or ["Assessment"],
         "country": "ID",
+        "languages": ["id", "en"],
+        "free_jobs": free_jobs,
         "rating": None,
         "past_jobs": 0,
     }

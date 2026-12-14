@@ -39,6 +39,7 @@ from app.models.pool import (
     PoolSettings,
 )
 from app.models.production import CopyeditRound, CopyeditSkip, Proof
+from app.models.publisher import HomePage, PublisherProfile
 from app.models.publishing import (
     Article,
     ArticleContributor,
@@ -142,6 +143,8 @@ __all__ = [
     "Disposition",
     "KeySource",
     "PoolSettings",
+    "PublisherProfile",
+    "HomePage",
     "JournalPoolConnection",
     "ConnectionStatus",
     "PoolJob",

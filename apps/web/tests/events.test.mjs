@@ -52,6 +52,18 @@ test('platform admin events', () => {
   );
 });
 
+test('journal settings, indexing and pool events read as sentences', () => {
+  const say = (type, payload = {}, actor) => eventSentence(event(type, { payload, payload_names: {}, ...(actor ? { actor } : {}) }), t);
+  const system = { type: 'SYSTEM', id: null, name: null };
+  assert.equal(say('apc.settings.changed', { fields: ['paypal'] }), 'Ada Manager changed the APC and payment details');
+  assert.equal(say('indexing.deposit.succeeded', { target: 'CROSSREF' }, system), 'An article was registered with Crossref');
+  assert.equal(say('indexing.deposit.failed', { target: 'DOAJ' }, system), 'Sending an article to DOAJ failed');
+  assert.equal(say('pool_connector.application.received', { via: 'invitation' }, system), 'A pool reviewer accepted an invitation to apply');
+  assert.equal(say('pool_connector.message.handled', { type: 'job.accepted' }, system), 'The reviewer pool: a reviewer accepted a free job');
+  assert.equal(say('pool_connector.message.handled', { type: 'a.new.kind' }, system), 'The reviewer pool sent an update');
+  assert.equal(say('publishing.issue.published', { issue_id: 'i1' }), 'Ada Manager published an issue');
+});
+
 test('unknown types render as their type name', () => {
   assert.equal(eventSentence(event('files.file.uploaded'), t), 'files.file.uploaded');
 });

@@ -1,4 +1,5 @@
 import type { PublicJournal } from '@/lib/api';
+import PoweredBy from '@/components/PoweredBy';
 import { platformHref } from './links';
 
 export default function SiteFooter({ journal }: { journal: PublicJournal }) {
@@ -8,12 +9,7 @@ export default function SiteFooter({ journal }: { journal: PublicJournal }) {
         <p>
           © {new Date().getFullYear()} {journal.publisher || journal.name}
         </p>
-        <p>
-          Powered by{' '}
-          <a href={platformHref('/')} className="link">
-            Aksara Core Network
-          </a>
-        </p>
+        <PoweredBy href={platformHref('/')} />
       </div>
     </footer>
   );

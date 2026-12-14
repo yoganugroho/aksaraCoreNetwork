@@ -8,6 +8,7 @@ import OrcidButton from '@/components/OrcidButton';
 import TestEmailCard from '@/components/TestEmailCard';
 import AccountDataCard from '@/components/AccountDataCard';
 import PoolSettingsCard from '@/components/pool/PoolSettingsCard';
+import PublisherSettingsCard from '@/components/publisher/PublisherSettingsCard';
 import LanguageCard from '@/components/i18n/LanguageCard';
 import LanguagePacksCard from '@/components/i18n/LanguagePacksCard';
 import { apiErrorMessage, isSuperAdmin, orcidApi } from '@/lib/api';
@@ -107,6 +108,7 @@ export default function SettingsPage() {
       {isSuperAdmin(user) && <LanguagePacksCard />}
       {isSuperAdmin(user) && <TestEmailCard />}
       {isSuperAdmin(user) && <PoolSettingsCard />}
+      {isSuperAdmin(user) && <PublisherSettingsCard />}
       <AccountDataCard />
     </div>
   );

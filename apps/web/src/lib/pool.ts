@@ -60,22 +60,37 @@ export function webhookUrl(apiUrl: string, journalId: string): string {
 
 // ── The round's pool panel (PC10, SPEC-pool-connector R2–R5) ──────────────
 
-export type PoolJobStatus = 'OPEN' | 'AWAITING_FUNDING' | 'FUNDED' | 'EXPIRED' | 'CANCELLED' | 'DONE';
+export type PoolJobStatus =
+  | 'OPEN'
+  | 'AWAITING_FUNDING'
+  | 'FUNDED'
+  | 'AWAITING_ACCEPTANCE'
+  | 'ACCEPTED'
+  | 'EXPIRED'
+  | 'CANCELLED'
+  | 'DONE';
 
-/** GET …/rounds/{n}/pool-jobs. `pay_url` only for the journal manager and the EIC. */
+/**
+ * GET …/rounds/{n}/pool-jobs. `pay_url` only for the journal manager and the EIC.
+ * A free job (diamond OA) has no fee: it awaits the reviewer's acceptance, not funding.
+ */
 export interface PoolJob {
   id: string;
   round_id: string;
   field: string;
   keywords: string[];
   country: string;
-  fee_cents: number;
+  /** The manuscript's language (BCP 47); null on jobs posted before ARN contract 0.2.0. */
+  language: string | null;
+  free: boolean;
+  fee_cents: number | null;
   deadline_days: number;
   status: PoolJobStatus;
   created_at: string;
   confirmed_name: string | null;
   confirmed_orcid: string | null;
   funding_deadline: string | null;
+  acceptance_deadline: string | null;
   pay_url: string | null;
 }
 
@@ -83,7 +98,10 @@ export interface PoolJob {
 export interface PoolJobIn {
   field: string;
   keywords: string[];
-  fee_cents: number;
+  language: string;
+  free?: boolean;
+  /** Absent on a free job. */
+  fee_cents?: number;
   deadline_days: number;
 }
 
@@ -98,6 +116,10 @@ export interface PoolField {
 export interface PoolFields {
   fields: PoolField[];
   floor_cents: number;
+  /** ARN lets this journal post free jobs (it declared it charges no APC). */
+  free_jobs_allowed: boolean;
+  /** The journal's languages, primary first: the choices for the manuscript's language. */
+  languages: string[];
 }
 
 /** A pool reviewer as ARN returns them. */
@@ -108,6 +130,10 @@ export interface PoolReviewer {
   bio?: string;
   topics: string[];
   country: string;
+  /** Languages they review in (BCP 47). Shown only; never a filter. */
+  languages: string[];
+  /** Available for free jobs. */
+  free_jobs: boolean;
   rating?: number | null;
   past_jobs: number;
 }
@@ -127,6 +153,8 @@ export const POOL_BADGES: Readonly<Record<PoolJobStatus, string>> = {
   OPEN: 'badge-info',
   AWAITING_FUNDING: 'badge-warning',
   FUNDED: 'badge-success',
+  AWAITING_ACCEPTANCE: 'badge-warning',
+  ACCEPTED: 'badge-success',
   DONE: 'badge-neutral',
   EXPIRED: 'badge-danger',
   CANCELLED: 'badge-neutral',
@@ -154,18 +182,24 @@ export function parseKeywords(text: string): string[] {
 
 export const MAX_KEYWORDS = 5;
 
-/** What's wrong with the job form, as a message key under pool.round, or null. */
+// BCP 47, as ARN checks it (pool-api.yaml Language)
+const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+
+/** What's wrong with the job form, as a message key under pool.round, or null. A free job has no fee. */
 export function jobProblem(
-  form: { field: string; keywords: string; fee: string; days: string },
+  form: { field: string; keywords: string; language: string; free: boolean; fee: string; days: string },
   floorCents: number,
-): 'needField' | 'needKeywords' | 'tooManyKeywords' | 'badFee' | 'feeBelowFloor' | 'badDays' | null {
+): 'needField' | 'needKeywords' | 'tooManyKeywords' | 'badLanguage' | 'badFee' | 'feeBelowFloor' | 'badDays' | null {
   if (!form.field) return 'needField';
   const keywords = parseKeywords(form.keywords);
   if (keywords.length === 0) return 'needKeywords';
   if (keywords.length > MAX_KEYWORDS) return 'tooManyKeywords';
-  const cents = dollarsToCents(form.fee);
-  if (cents === null) return 'badFee';
-  if (cents < floorCents) return 'feeBelowFloor';
+  if (!LANGUAGE.test(form.language.trim())) return 'badLanguage';
+  if (!form.free) {
+    const cents = dollarsToCents(form.fee);
+    if (cents === null) return 'badFee';
+    if (cents < floorCents) return 'feeBelowFloor';
+  }
   const days = Number(form.days);
   if (!Number.isInteger(days) || days < 1 || days > 365) return 'badDays';
   return null;
@@ -187,10 +221,13 @@ export function poolReviewActions(a: {
   return a.revision_reason ? ['approve', 'reject'] : ['approve', 'revision'];
 }
 
-/** A funded job whose reviewer has no invitation in this round: the invitation failed (see the timeline). */
+/**
+ * A funded job (or an accepted free one) whose reviewer has no invitation in this
+ * round: the invitation failed (see the timeline).
+ */
 export function fundedButNotInvited(
   job: Pick<PoolJob, 'id' | 'status'>,
   assignments: readonly { pool_job_id?: string | null }[],
 ): boolean {
-  return job.status === 'FUNDED' && !assignments.some((a) => a.pool_job_id === job.id);
+  return (job.status === 'FUNDED' || job.status === 'ACCEPTED') && !assignments.some((a) => a.pool_job_id === job.id);
 }

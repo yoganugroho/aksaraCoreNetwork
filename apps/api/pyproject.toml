@@ -1,6 +1,6 @@
 [project]
 name = "acnetwork-api"
-version = "0.1.0"
+version = "1.1.0"
 description = "Aksara Core Network — AI-Native Journal Management System API"
 requires-python = ">=3.12"
 

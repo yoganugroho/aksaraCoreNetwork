@@ -17,13 +17,16 @@ route goes on `router`, which carries the flag check: with
                                              ask ARN to invite a pool reviewer
     POST   /manuscripts/{manuscript_id}/rounds/{number}/pool-jobs/{job_id}/confirm
                                              confirm one applicant; awaits funding
+                                             (or the reviewer's acceptance, if free)
     GET    /manuscripts/{manuscript_id}/rounds/{number}/pool-jobs
                                              the round's jobs (pay link: manager, EIC)
     POST   /review-assignments/{assignment_id}/pool/approve    approve for payment
     POST   /review-assignments/{assignment_id}/pool/revision   ask for one revision
     POST   /review-assignments/{assignment_id}/pool/reject     reject the replacement
     GET    /journals/{journal_id}/pool/search  ARN's reviewers by topic (editors)
-    GET    /journals/{journal_id}/pool/fields  ARN's fields and suggested fees (editors)
+    GET    /journals/{journal_id}/pool/fields  the job form: ARN's fields and suggested
+                                             fees, free jobs allowed, the journal's
+                                             languages (editors)
     POST   /pool/webhooks/{journal_id}       ARN's signed events (no user; the
                                              signature is the check)
 
@@ -36,7 +39,14 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -53,7 +63,13 @@ from app.models.user import User
 from app.pool_connector import approval, connections, funding, jobs, webhooks
 from app.pool_connector.client import ArnError
 from app.pool_connector.flag import require_pool
-from app.pool_connector.schemas_listing import FLOOR_CENTS, Keyword, unique_keywords
+from app.pool_connector.schemas_listing import (
+    FLOOR_CENTS,
+    LANGUAGE_PATTERN,
+    Keyword,
+    fee_matches_free,
+    unique_keywords,
+)
 
 router = APIRouter(tags=["pool-connector"], dependencies=[Depends(require_pool)])
 
@@ -176,16 +192,24 @@ async def delete_connection(
 
 class PostJobIn(BaseModel):
     """What the editor chooses (R2). Keywords are typed or picked by the
-    editor, never copied from the submission."""
+    editor, never copied from the submission. A free job has no fee."""
 
     model_config = ConfigDict(extra="forbid")
 
     field: str = Field(pattern=r"^[a-z_]+$", max_length=40)
     keywords: list[Keyword] = Field(min_length=1, max_length=5)
-    fee_cents: int = Field(ge=FLOOR_CENTS)
+    # The manuscript's language
+    language: str = Field(pattern=LANGUAGE_PATTERN, max_length=35)
+    free: bool = False
+    fee_cents: int | None = Field(default=None, ge=FLOOR_CENTS)
     deadline_days: int = Field(ge=1, le=365)
 
     _unique = field_validator("keywords")(lambda cls, v: unique_keywords(v))
+
+    @model_validator(mode="after")
+    def _fee(self):
+        fee_matches_free(self.free, self.fee_cents)
+        return self
 
 
 class PoolJobView(BaseModel):
@@ -194,13 +218,16 @@ class PoolJobView(BaseModel):
     field: str
     keywords: list[str]
     country: str
-    fee_cents: int
+    language: str | None
+    free: bool
+    fee_cents: int | None
     deadline_days: int
     status: str
     created_at: datetime
     confirmed_name: str | None = None
     confirmed_orcid: str | None = None
     funding_deadline: datetime | None = None
+    acceptance_deadline: datetime | None = None
     # "Pay on ARN", for the journal manager and the EIC only (R4)
     pay_url: str | None = None
 
@@ -231,6 +258,8 @@ async def post_job(
         user,
         field=body.field,
         keywords=body.keywords,
+        language=body.language,
+        free=body.free,
         fee_cents=body.fee_cents,
         deadline_days=body.deadline_days,
     )

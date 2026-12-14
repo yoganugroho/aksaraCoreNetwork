@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Aksara Reviewer Network pool API
-  version: 0.1.0
+  version: 0.2.0
   summary: The API that Aksara Core Network's pool-connector calls, and the events ARN sends back.
   description: |
     Contract between `reviewer-pool` (this repo, spec `docs/specs/reviewer-pool.md`)
@@ -13,6 +13,14 @@ info:
 
     **Money.** Amounts are integer USD cents. The install never sends or receives
     payment details; the journal pays on ARN's own page (`pay_url`).
+
+    **Free jobs** (0.2.0). A journal whose ARN account declared that it charges no APC
+    (`free_jobs_allowed` in `ping`) can post a job with `free: true` and no fee. A free job
+    has no funding step: after `confirm` it awaits the reviewer's acceptance, and
+    `job.accepted` takes the place of `job.funded`. No money moves on a free job.
+
+    **Language** (0.2.0). Every listing carries the manuscript's language, and every
+    reviewer lists the languages they review in. Both are shown; nothing is filtered by them.
 
     **Events.** ARN sends the events under `webhooks` to
     `{install base URL}/pool/webhooks/{journal_id}`, and also keeps them for 30 days at
@@ -93,7 +101,9 @@ paths:
         a different body with the same `job_id` returns 409 `job_id_conflict`.
         Any field not in `Listing` returns 422 `unknown_field`, with `field` naming it; it is
         reported before any other error in the body. A fee under the floor is 422
-        `fee_below_floor`; anything else that breaks the schema is 422 `validation_error`.
+        `fee_below_floor`; `free: true` from a journal that may not post free jobs is 422
+        `free_jobs_not_allowed`; anything else that breaks the schema, including a fee on a
+        free job or a paid job without one, is 422 `validation_error`.
       requestBody:
         required: true
         content:
@@ -201,7 +211,9 @@ paths:
       operationId: inviteReviewer
       tags: [jobs]
       summary: Invite one pool reviewer to an open job
-      description: The reviewer accepts or declines on ARN. An acceptance arrives as `application.received`.
+      description: |
+        The reviewer accepts or declines on ARN. An acceptance arrives as `application.received`.
+        On a free job, a reviewer who hasn't turned on free jobs is 409 `not_available_for_free`.
       requestBody:
         required: true
         content:
@@ -220,11 +232,16 @@ paths:
     post:
       operationId: confirmApplicant
       tags: [jobs]
-      summary: Confirm one applicant; the job then awaits funding
+      summary: Confirm one applicant; the job then awaits funding, or acceptance if free
       description: |
         ARN reveals the journal's name to that reviewer, tells the other applicants the job
         is filled, and asks the account holder to pay. Unfunded after 72 hours, the job
         expires (`job.expired`).
+
+        On a free job there is nothing to pay. The reviewer sees the journal's name and
+        fee-policy link and has 72 hours to accept (`job.accepted`) or decline
+        (`job.cancelled` with reason `reviewer_declined` and `reposted: true`: the listing
+        reopens with the other applicants). No answer in 72 hours: `job.expired`.
       requestBody:
         required: true
         content:
@@ -247,10 +264,11 @@ paths:
     post:
       operationId: approveReview
       tags: [review]
-      summary: Approve a review for payment
+      summary: Approve a review, which pays it on a paid job
       description: |
         Round 1 releases 80% of the fee, round 2 the remaining 20%, and round 3 or later
-        the add-on fee for that round. Idempotent per (job, round).
+        the add-on fee for that round. Idempotent per (job, round). On a free job nothing
+        is paid: the approval and rating count in the reviewer's track record.
       requestBody:
         required: true
         content:
@@ -314,7 +332,8 @@ paths:
       description: |
         Allowed only after `revision-request` for the same round. Nothing is paid for the
         round, the remaining fee is refunded, and the job ends (`job.cancelled` with
-        reason `review_rejected`). The reviewer can open a dispute.
+        reason `review_rejected`). The reviewer can open a dispute. On a free job the job
+        ends the same way, with nothing to refund and no dispute.
       requestBody:
         required: true
         content:
@@ -344,7 +363,7 @@ paths:
       operationId: releaseFinal
       tags: [review]
       summary: The paper was decided with no revision; release the remaining 20%
-      description: Needs round 1 approved. Idempotent.
+      description: Needs round 1 approved. Idempotent. On a free job it only closes the job.
       responses:
         '200':
           description: Released
@@ -365,7 +384,8 @@ paths:
       summary: Add a paid round 3 or later for the same reviewer
       description: |
         The account holder funds it on ARN before the reviewer starts; `job.funded` then
-        arrives with that `round`. Paid in full on approval.
+        arrives with that `round`. Paid in full on approval. A free job covers every round
+        with no add-on: posting one is 409 `invalid_state`.
       requestBody:
         required: true
         content:
@@ -401,6 +421,7 @@ paths:
         Before funding, the job closes. After funding, the held fee is refunded, or with
         `repost: true` the listing reopens with the earlier applicants minus the reviewer
         who failed, and the held fee carries over. Either way ARN sends `job.cancelled`.
+        A free job closes or re-posts the same way, with no fee to refund or carry over.
       requestBody:
         required: true
         content:
@@ -483,10 +504,21 @@ webhooks:
           application/json:
             schema: { $ref: '#/components/schemas/JobFunded' }
       responses: *webhookResponses
+  job.accepted:
+    post:
+      operationId: onJobAccepted
+      summary: The confirmed reviewer accepted a free job; invite them now
+      parameters: *signingHeaders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobAccepted' }
+      responses: *webhookResponses
   job.expired:
     post:
       operationId: onJobExpired
-      summary: Not funded within 72 hours of confirmation
+      summary: Not funded, or a free job not accepted, within 72 hours of confirmation
       parameters: *signingHeaders
       requestBody:
         required: true
@@ -554,12 +586,12 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Conflict:
-      description: The job's state doesn't allow this (`invalid_state`, `job_id_conflict`, `already_invited`, `not_an_applicant`, `revision_already_used`, `round_not_open`, `dispute_open`)
+      description: The job's state doesn't allow this (`invalid_state`, `job_id_conflict`, `already_invited`, `not_an_applicant`, `revision_already_used`, `round_not_open`, `dispute_open`, `not_available_for_free`)
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Invalid:
-      description: The body breaks the schema (`validation_error`, `fee_below_floor`, `unknown_field`)
+      description: The body breaks the schema (`validation_error`, `fee_below_floor`, `unknown_field`, `free_jobs_not_allowed`)
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -588,11 +620,16 @@ components:
       description: 1 for the first review, 2 for the re-review, 3 or more for an add-on round.
     Orcid:
       type: string
+      description: The reviewer's ORCID iD, self-declared and checked by ARN staff before approval (not verified through ORCID).
       pattern: '^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$'
     Country:
       type: string
       pattern: '^[A-Z]{2}$'
       description: ISO 3166-1 alpha-2
+    Language:
+      type: string
+      pattern: '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'
+      description: BCP 47 language tag, e.g. `en`, `id`, `pt-BR`
 
     Error:
       type: object
@@ -614,6 +651,8 @@ components:
             - revision_already_used
             - round_not_open
             - dispute_open
+            - free_jobs_not_allowed
+            - not_available_for_free
             - rate_limited
         message: { type: string }
         field:
@@ -622,10 +661,13 @@ components:
 
     PingResponse:
       type: object
-      required: [journal_name, journal_country]
+      required: [journal_name, journal_country, free_jobs_allowed]
       properties:
         journal_name: { type: string }
         journal_country: { $ref: '#/components/schemas/Country' }
+        free_jobs_allowed:
+          type: boolean
+          description: The account declared that the journal charges no APC, and staff haven't revoked it.
 
     Field:
       type: object
@@ -640,9 +682,18 @@ components:
       type: object
       description: |
         The listing schema, an allowlist. Nothing else about the manuscript or the journal
-        is ever sent. The journal's country is listed by choice (decided 2026-11-19).
+        is ever sent. The journal's country is listed by choice (decided 2026-11-19); the
+        manuscript's language and whether the job is free are listed too (decided 2026-12-07).
+        A paid job needs `fee_cents`; a free job (`free: true`) must not send it.
       additionalProperties: false
-      required: [job_id, field, keywords, country, fee_cents, deadline_days]
+      required: [job_id, field, keywords, country, language, deadline_days]
+      if:
+        properties: { free: { const: true } }
+        required: [free]
+      then:
+        not: { required: [fee_cents] }
+      else:
+        required: [fee_cents]
       properties:
         job_id: { $ref: '#/components/schemas/JobId' }
         field: { $ref: '#/components/schemas/FieldId' }
@@ -653,18 +704,26 @@ components:
           uniqueItems: true
           items: { type: string, minLength: 2, maxLength: 60 }
         country: { $ref: '#/components/schemas/Country' }
+        language:
+          $ref: '#/components/schemas/Language'
+          description: The manuscript's language.
+        free: { type: boolean, default: false }
         fee_cents: { type: integer, minimum: 2000 }
         deadline_days: { type: integer, minimum: 1 }
 
     Job:
       type: object
-      required: [job_id, status, fee_cents, rounds]
+      required: [job_id, status, free, language, fee_cents, rounds]
       properties:
         job_id: { $ref: '#/components/schemas/JobId' }
         status:
           type: string
-          enum: [open, awaiting_funding, funded, expired, cancelled, done]
-        fee_cents: { type: integer }
+          enum: [open, awaiting_funding, funded, awaiting_acceptance, accepted, expired, cancelled, done]
+        free: { type: boolean }
+        language: { $ref: '#/components/schemas/Language' }
+        fee_cents:
+          type: [integer, 'null']
+          description: Null on a free job.
         confirmed_reviewer_id: { type: [string, 'null'], format: uuid }
         pay_url:
           type: [string, 'null']
@@ -673,6 +732,10 @@ components:
         funding_deadline:
           type: [string, 'null']
           format: date-time
+        acceptance_deadline:
+          type: [string, 'null']
+          format: date-time
+          description: While a free job awaits the confirmed reviewer's acceptance; null otherwise.
         rounds:
           type: array
           items:
@@ -682,7 +745,7 @@ components:
               round: { $ref: '#/components/schemas/Round' }
               status:
                 type: string
-                enum: [awaiting_funding, funded, revision_requested, approved, paid, rejected, released]
+                enum: [awaiting_funding, funded, awaiting_acceptance, accepted, revision_requested, approved, paid, rejected, released]
               fee_cents:
                 type: integer
                 description: The add-on fee, for round 3 and later.
@@ -697,7 +760,7 @@ components:
 
     Reviewer:
       type: object
-      required: [reviewer_id, name, orcid, topics, country, past_jobs]
+      required: [reviewer_id, name, orcid, topics, country, languages, free_jobs, past_jobs]
       properties:
         reviewer_id: { type: string, format: uuid }
         name: { type: string }
@@ -707,12 +770,24 @@ components:
           type: array
           items: { type: string }
         country: { $ref: '#/components/schemas/Country' }
+        languages:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Language' }
+          description: Languages the reviewer reviews in. Shown only; never used to filter.
+        free_jobs:
+          type: boolean
+          description: The reviewer is available for free jobs.
         rating:
           type: [number, 'null']
           minimum: 1
           maximum: 5
           description: Average of editors' ratings; null before the first rated job.
-        past_jobs: { type: integer, minimum: 0 }
+        past_jobs:
+          type: integer
+          minimum: 0
+          description: Approved jobs, free and paid.
 
     EventBase:
       type: object
@@ -753,7 +828,28 @@ components:
                   description: 1 for the job itself (covering rounds 1 and 2), or the add-on round.
                 reviewer:
                   type: object
-                  description: The only place the reviewer's email leaves ARN.
+                  description: With `job.accepted`, the only places the reviewer's email leaves ARN.
+                  required: [reviewer_id, name, orcid, email]
+                  properties:
+                    reviewer_id: { type: string, format: uuid }
+                    name: { type: string }
+                    orcid: { $ref: '#/components/schemas/Orcid' }
+                    email: { type: string, format: email }
+
+    JobAccepted:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          required: [type, data]
+          properties:
+            type: { const: job.accepted }
+            data:
+              type: object
+              required: [reviewer]
+              properties:
+                reviewer:
+                  type: object
+                  description: With `job.funded`, the only places the reviewer's email leaves ARN.
                   required: [reviewer_id, name, orcid, email]
                   properties:
                     reviewer_id: { type: string, format: uuid }
@@ -785,7 +881,12 @@ components:
               type: object
               required: [reason, refunded, reposted]
               properties:
-                reason: { type: string, enum: [late, abandoned, editor, review_rejected, dispute] }
+                reason:
+                  type: string
+                  enum: [late, abandoned, editor, review_rejected, dispute, reviewer_declined, free_jobs_revoked]
+                  description: |
+                    `free_jobs_revoked`: ARN staff revoked the journal's free jobs (spec R2), which
+                    closes its free jobs that have no confirmed reviewer yet.
                 refunded: { type: boolean }
                 reposted: { type: boolean }
 
@@ -821,6 +922,7 @@ components:
       oneOf:
         - $ref: '#/components/schemas/ApplicationReceived'
         - $ref: '#/components/schemas/JobFunded'
+        - $ref: '#/components/schemas/JobAccepted'
         - $ref: '#/components/schemas/JobExpired'
         - $ref: '#/components/schemas/JobCancelled'
         - $ref: '#/components/schemas/PayoutSent'
@@ -830,6 +932,7 @@ components:
         mapping:
           application.received: '#/components/schemas/ApplicationReceived'
           job.funded: '#/components/schemas/JobFunded'
+          job.accepted: '#/components/schemas/JobAccepted'
           job.expired: '#/components/schemas/JobExpired'
           job.cancelled: '#/components/schemas/JobCancelled'
           payout.sent: '#/components/schemas/PayoutSent'

@@ -39,10 +39,13 @@ def test_every_fake_route_is_in_the_contract():
 
 def test_the_ping_answer_matches_the_contract():
     schema = _contract()["components"]["schemas"]["PingResponse"]
-    assert set(schema["required"]) == {"journal_name", "journal_country"}
+    assert set(schema["required"]) == {
+        "journal_name",
+        "journal_country",
+        "free_jobs_allowed",
+    }
 
 
-@pytest.mark.skipif(not ARN_COPY.exists(), reason="ARN's repo isn't next to this one")
 @pytest.mark.skipif(
     not ARN_COPY.exists(),
     reason="aksaraReviewerNetwork isn't checked out next to this repo",

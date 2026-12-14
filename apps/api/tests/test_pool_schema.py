@@ -193,3 +193,33 @@ def test_downgrade_and_upgrade_again(world):
     for table in TABLES:
         assert _exists(world.cur, "table", table), table
     assert _column(world.cur, "reviews", "replaced_by_id")
+
+
+def test_a_free_job_has_no_fee_and_its_own_statuses(world):
+    """ARN contract 0.2.0 (migration e3b9d5a2c817)."""
+    round_id = _round(world)
+    job = _job(world, round_id)
+    for sql in (
+        "UPDATE pool_jobs SET free = true WHERE id = %s",  # still has a fee
+        "UPDATE pool_jobs SET fee_cents = NULL WHERE id = %s",  # paid, no fee
+    ):
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            world.cur.execute(sql, (str(job),))
+    world.cur.execute(
+        "UPDATE pool_jobs SET free = true, fee_cents = NULL, language = 'id',"
+        " status = 'AWAITING_ACCEPTANCE' WHERE id = %s",
+        (str(job),),
+    )
+    world.cur.execute(
+        "UPDATE pool_jobs SET status = 'ACCEPTED' WHERE id = %s", (str(job),)
+    )
+
+
+def test_free_jobs_downgrade_and_upgrade_again(world):
+    round_id = _round(world)
+    _job(world, round_id)
+    command.downgrade(world.cfg, "c4f8e2a7d913")
+    assert not _column(world.cur, "pool_jobs", "free")
+    assert not _column(world.cur, "pool_jobs", "language")
+    command.upgrade(world.cfg, "head")
+    assert _column(world.cur, "pool_jobs", "acceptance_deadline")

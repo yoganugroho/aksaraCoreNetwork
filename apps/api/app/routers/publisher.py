@@ -1,0 +1,84 @@
+"""
+The publisher portal.
+
+    GET    /public/publisher                   profile and every journal, no sign-in
+    GET    /public/publisher/logo/{logo_id}    the logo, cached hard
+    GET    /admin/publisher                    the profile (super admin)
+    PATCH  /admin/publisher                    change the fields sent
+    POST   /admin/publisher/logo               upload a logo; replaces the old one
+    DELETE /admin/publisher/logo               remove it
+"""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Request, UploadFile
+from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_db
+from app.core.dependencies import limiter, require_platform_role
+from app.models.journal_membership import RoleEnum
+from app.models.user import User
+from app.publisher import service
+from app.schemas.publisher import PublicPublisher, PublisherRead, PublisherUpdate
+from app.services.storage_service import StorageService
+
+router = APIRouter(tags=["publisher"])
+
+SuperAdmin = Annotated[User, Depends(require_platform_role(RoleEnum.SUPER_ADMIN))]
+DB = Annotated[AsyncSession, Depends(get_db)]
+
+# Read at most this much of an upload; the logo limit is lower.
+_READ_LIMIT = 1024 * 1024 + 1
+
+
+@router.get("/public/publisher", response_model=PublicPublisher)
+@limiter.limit("30/minute")
+async def get_public_publisher(request: Request, db: DB) -> PublicPublisher:
+    return await service.public_view(db)
+
+
+@router.get("/public/publisher/logo/{logo_id}")
+@limiter.limit("300/minute")
+async def get_publisher_logo(
+    request: Request, logo_id: uuid.UUID, db: DB
+) -> StreamingResponse:
+    """A logo id is never reused, so its bytes never change."""
+    key, media_type = await service.logo_object(db, logo_id)
+    chunks, length = StorageService().open_object(key)
+    headers = {
+        "Cache-Control": "public, max-age=86400, immutable",
+        "ETag": f'"{logo_id}"',
+        "X-Content-Type-Options": "nosniff",
+    }
+    if length is not None:
+        headers["Content-Length"] = str(length)
+    return StreamingResponse(chunks, media_type=media_type, headers=headers)
+
+
+@router.get("/admin/publisher", response_model=PublisherRead)
+async def get_publisher(user: SuperAdmin, db: DB) -> PublisherRead:
+    return await service.admin_view(db)
+
+
+@router.patch("/admin/publisher", response_model=PublisherRead)
+async def patch_publisher(
+    body: PublisherUpdate, user: SuperAdmin, db: DB
+) -> PublisherRead:
+    return await service.update(db, body.model_dump(exclude_unset=True))
+
+
+@router.post("/admin/publisher/logo", response_model=PublisherRead)
+async def upload_publisher_logo(
+    user: SuperAdmin,
+    db: DB,
+    file: Annotated[UploadFile, File(description="PNG, JPEG or WebP")],
+) -> PublisherRead:
+    data = await file.read(_READ_LIMIT)
+    return await service.upload_logo(db, data, storage=StorageService())
+
+
+@router.delete("/admin/publisher/logo", response_model=PublisherRead)
+async def delete_publisher_logo(user: SuperAdmin, db: DB) -> PublisherRead:
+    return await service.delete_logo(db, storage=StorageService())
