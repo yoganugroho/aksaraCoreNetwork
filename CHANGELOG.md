@@ -8,10 +8,13 @@ The project uses one version for the whole repository (API and web).
 ### Changed
 
 - The Bahasa Indonesia language pack (`language-packs/id.json`, now version 1.1.0) covers every screen again: free jobs and the manuscript's language in the reviewer pool, the publisher portal, and the new History and Activity wording.
+- The dashboard menu has a new "My AI tools" section for everyone: Knowledge base, Domain frameworks and AI providers. These hold each user's own documents, review criteria and API keys. The "Configure" section, with Journal specs, now shows only to platform admins and journal staff, so authors and reviewers no longer see it.
+- The knowledge base has its own page (Dashboard → My AI tools → Knowledge base) instead of a tab in Journal specs.
 
 ### Fixed
 
 - Every event now reads as words instead of an internal code such as `pool_connector.job.posted`. A manuscript's History covers reviewer pool jobs, reviewer invitations and reviews, decisions ("Eve sent the decision: minor revision"), copyediting, proofs and publishing. A journal's Activity page covers settings changes (journal, AI policy, APC and payment details, indexing), AI providers, Crossref and DOAJ deposits, OJS imports, issues and reviewer pool updates.
+- A journal's AI review guidelines are no longer sent to every signed-in user. In the dashboard's journal lists, only platform admins, the journal's staff and its reviewers see them. Assigned reviewers still see them in the reviewer portal.
 
 ### Upgrade notes
 

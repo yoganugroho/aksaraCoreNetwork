@@ -74,6 +74,9 @@ class FakeJournalService:
     async def get_all(self):
         return [JOURNAL]
 
+    async def get_by_id(self, journal_id):
+        return JOURNAL
+
 
 def _client(rows):
     app = create_app()
@@ -143,6 +146,29 @@ def test_create_rejects_malformed_manager_email():
 def test_any_user_can_read_journals():
     client, _ = _client([])
     assert client.get("/journals").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("rows", "sees_guidelines"),
+    [
+        (ADMIN, True),
+        (MANAGER_HERE, True),
+        (EDITOR_HERE, True),
+        ([(JOURNAL_ID, R.REVIEWER)], True),
+        ([(JOURNAL_ID, R.AUTHOR)], False),
+        (MANAGER_ELSEWHERE, False),
+        ([], False),
+    ],
+)
+def test_review_guidelines_only_for_staff_and_reviewers(rows, sees_guidelines):
+    """They steer AI reviewers: an author or another journal's staff gets null."""
+    client, _ = _client(rows)
+    expected = JOURNAL["review_guidelines"] if sees_guidelines else None
+    listed = client.get("/journals").json()
+    one = client.get(f"/journals/{JOURNAL_ID}").json()
+    assert listed[0]["review_guidelines"] == expected
+    assert one["review_guidelines"] == expected
+    assert (one["name"], listed[0]["name"]) == ("J", "J")
 
 
 # ── JournalService.create with manager_email (real DB) ─────────────────────

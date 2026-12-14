@@ -45,7 +45,8 @@ export const AREAS: Record<string, string[]> = {
   'dashboard/journals/[id]/ai': ['journalAi', 'ai'],
   'dashboard/ai-runs': ['aiRuns', 'ai'],
   'dashboard/providers': ['providers', 'ai'],
-  'dashboard/journal-specs': ['journalSpecs', 'kb'],
+  'dashboard/journal-specs': ['journalSpecs'],
+  'dashboard/knowledge-base': ['kb'],
   'dashboard/domain-frameworks': ['frameworks'],
   'confirm-authorship': ['confirmAuthorship'],
 };

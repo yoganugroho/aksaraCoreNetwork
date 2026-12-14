@@ -113,12 +113,14 @@
       "myJournals": "Jurnal saya",
       "otherJournal": "Jurnal yang dilihat",
       "configure": "Konfigurasi",
+      "aiTools": "Alat AI saya",
       "items": {
         "manuscripts": "Naskah saya",
         "submit": "Kirim ke jurnal",
         "submissions": "Kiriman saya",
         "reviews": "Telaah saya",
         "journalSpecs": "Spesifikasi jurnal",
+        "knowledgeBase": "Basis pengetahuan",
         "domainFrameworks": "Kerangka bidang",
         "providers": "Penyedia AI",
         "settings": "Pengaturan"
@@ -2601,7 +2603,7 @@
     "providers": {
       "keyRequired": "Penyedia ini memerlukan kunci API.",
       "saveFailed": "Gagal menyimpan.",
-      "eyebrow": "Konfigurasi",
+      "eyebrow": "Alat AI saya",
       "title": "Penyedia AI",
       "description": "Atur penyedia AI BYOK (Bring Your Own Key) Anda.",
       "myRuns": "Proses AI saya",
@@ -2638,10 +2640,8 @@
       "deleteFailed": "Gagal menghapus jurnal.",
       "eyebrow": "Konfigurasi",
       "title": "Spesifikasi jurnal",
-      "description": "Kelola jurnal dan dokumen basis pengetahuan untuk konteks AI.",
+      "description": "Siapkan jurnal di instalasi ini dan pedoman yang diikuti penelaah AI-nya.",
       "add": "Tambah jurnal",
-      "profiles": "Profil jurnal",
-      "kb": "Basis pengetahuan",
       "notAdmin": "Jurnal disiapkan oleh admin platform dan diubah oleh pengelolanya. Anda dapat melihatnya dan menggunakannya untuk telaah Anda.",
       "edit": "Ubah jurnal",
       "name": "Nama jurnal",
@@ -2674,8 +2674,6 @@
       "indexed": "“{name}” diindeks menjadi {count, plural, other {# potongan}}.",
       "uploadFailed": "Unggah gagal. Periksa konfigurasi penyedia AI Anda.",
       "deleteFailed": "Penghapusan gagal.",
-      "title": "Basis pengetahuan pribadi",
-      "intro": "Unggah pedoman telaah, templat jurnal, atau dokumen rujukan. AI menggunakannya sebagai konteks RAG.",
       "uploading": "Mengunggah dan mengindeks…",
       "drop": "Letakkan berkas atau <browse>pilih berkas</browse>",
       "types": "PDF · DOCX · TXT · MD — maks. 20 MB",
@@ -2683,7 +2681,12 @@
       "chunks": "{count, plural, other {# potongan}} · {date}",
       "confirm": "Konfirmasi",
       "cancel": "Batal",
-      "delete": "Hapus"
+      "delete": "Hapus",
+      "page": {
+        "eyebrow": "Alat AI saya",
+        "title": "Basis pengetahuan",
+        "description": "Dokumen Anda sendiri, seperti pedoman telaah, templat, atau makalah rujukan. AI menggunakannya sebagai konteks saat membantu Anda menelaah."
+      }
     },
     "testEmail": {
       "sendFailed": "Email uji tidak dapat dikirim.",
@@ -2732,7 +2735,7 @@
       "importTitle": "Impor kerangka (JSON)",
       "importing": "Mengimpor…",
       "import": "Impor",
-      "eyebrow": "Konfigurasi",
+      "eyebrow": "Alat AI saya",
       "title": "Kerangka bidang",
       "pageDescription": "Kerangka evaluasi khusus untuk telaah naskah sesuai bidang (LCA, SEM, Uji Klinis, dll.)",
       "new": "Kerangka baru",

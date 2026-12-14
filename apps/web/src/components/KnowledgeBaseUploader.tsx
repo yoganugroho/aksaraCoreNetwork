@@ -87,13 +87,6 @@ export default function KnowledgeBaseUploader() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-sm font-semibold text-text">{t('title')}</h3>
-          <p className="text-xs mt-0.5 text-text-muted">{t('intro')}</p>
-        </div>
-      </div>
-
       {/* Upload drop zone */}
       <div
         className={`upload-zone ${isDragging ? 'dragging' : ''} ${isUploading ? 'pointer-events-none' : ''}`}

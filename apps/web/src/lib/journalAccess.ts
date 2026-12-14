@@ -45,6 +45,11 @@ export function journalRoles(me: Me, journalId: string): JournalRole[] {
   return (me?.memberships ?? []).filter((m) => m.journal_id === journalId).map((m) => m.role);
 }
 
+/** The Configure menu (Journal specs): SUPER_ADMIN, or staff in any journal. */
+export function canConfigureJournals(me: Me): boolean {
+  return isPlatformAdmin(me) || (me?.memberships ?? []).some((m) => STAFF_ROLES.includes(m.role));
+}
+
 /** Edit journal settings: SUPER_ADMIN, or this journal's manager. */
 export function canEditJournal(me: Me, journalId: string): boolean {
   return isPlatformAdmin(me) || journalRoles(me, journalId).includes('JOURNAL_MANAGER');

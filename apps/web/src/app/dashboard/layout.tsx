@@ -16,6 +16,7 @@ import { journalsApi, type JournalRole, type UserMe } from '@/lib/api';
 import {
   ROLE_ORDER,
   STAFF_ROLES,
+  canConfigureJournals,
   journalSections,
 } from '@/lib/journalAccess';
 import {
@@ -25,6 +26,7 @@ import {
   ArrowRightStartOnRectangleIcon,
   BookOpenIcon,
   BeakerIcon,
+  CircleStackIcon,
   BuildingLibraryIcon,
   PaperAirplaneIcon,
   InboxStackIcon,
@@ -44,8 +46,14 @@ const workspaceItems: NavItem[] = [
   { href: '/dashboard/reviews', label: 'reviews', icon: ClipboardDocumentCheckIcon },
 ];
 
+// Platform admins and journal staff only (canConfigureJournals)
 const configureItems: NavItem[] = [
   { href: '/dashboard/journal-specs', label: 'journalSpecs', icon: BookOpenIcon },
+];
+
+// Everyone: each user's own keys, documents and review criteria
+const aiToolItems: NavItem[] = [
+  { href: '/dashboard/knowledge-base', label: 'knowledgeBase', icon: CircleStackIcon },
   { href: '/dashboard/domain-frameworks', label: 'domainFrameworks', icon: BeakerIcon },
   { href: '/dashboard/providers', label: 'providers', icon: CpuChipIcon },
 ];
@@ -194,7 +202,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // Section label for the top bar, so deep pages keep their bearings.
   const currentJournal = journals.find((j) => pathname.startsWith(`/dashboard/journals/${j.id}`));
-  const currentItem = [...workspaceItems, ...configureItems, settingsItem].find((i) =>
+  const currentItem = [...workspaceItems, ...configureItems, ...aiToolItems, settingsItem].find((i) =>
     isItemActive(i.href, pathname),
   );
   const currentSection = currentJournal?.links.find((l) => pathname.startsWith(l.href));
@@ -306,11 +314,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             ))}
 
             <div className="space-y-1">
-              <p className="sidebar-section">{t('nav.configure')}</p>
-              {configureItems.map((item) => (
+              <p className="sidebar-section">{t('nav.aiTools')}</p>
+              {aiToolItems.map((item) => (
                 <NavLink key={item.href} item={item} pathname={pathname} onNavigate={closeNav} />
               ))}
             </div>
+
+            {canConfigureJournals(user) && (
+              <div className="space-y-1">
+                <p className="sidebar-section">{t('nav.configure')}</p>
+                {configureItems.map((item) => (
+                  <NavLink key={item.href} item={item} pathname={pathname} onNavigate={closeNav} />
+                ))}
+              </div>
+            )}
           </nav>
 
           <div className="border-t border-border px-3 py-2">

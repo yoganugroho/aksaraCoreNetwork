@@ -113,6 +113,7 @@
       "submissions": "My submissions",
       "reviews": "My reviews",
       "journalSpecs": "Journal specs",
+      "knowledgeBase": "Knowledge base",
       "domainFrameworks": "Domain frameworks",
       "providers": "AI providers",
       "settings": "Settings"
@@ -126,7 +127,8 @@
     "more": "+{count} more",
     "signOut": "Sign out",
     "version": "Version {version}",
-    "confirmEmail": "Confirm your email address: we sent a link to <strong>{email}</strong>. You need it before you can submit to a journal."
+    "confirmEmail": "Confirm your email address: we sent a link to <strong>{email}</strong>. You need it before you can submit to a journal.",
+    "aiTools": "My AI tools"
   },
   "journal": {
     "sections": {
@@ -2595,7 +2597,7 @@
   "providers": {
     "keyRequired": "API key is required for this provider.",
     "saveFailed": "Failed to save.",
-    "eyebrow": "Configure",
+    "eyebrow": "My AI tools",
     "title": "AI providers",
     "description": "Configure your BYOK (Bring Your Own Key) AI providers.",
     "myRuns": "My AI runs",
@@ -2632,10 +2634,8 @@
     "deleteFailed": "Failed to delete the journal.",
     "eyebrow": "Configure",
     "title": "Journal specs",
-    "description": "Manage journals and knowledge base documents for AI context.",
+    "description": "Set up the journals on this install and the guidelines their AI reviewers follow.",
     "add": "Add journal",
-    "profiles": "Journal profiles",
-    "kb": "Knowledge base",
     "notAdmin": "Journals are set up by platform admins and edited by their managers. You can view them and use them for your reviews.",
     "edit": "Edit journal",
     "name": "Journal name",
@@ -2668,8 +2668,6 @@
     "indexed": "“{name}” indexed with {count, plural, one {# chunk} other {# chunks}}.",
     "uploadFailed": "Upload failed. Check your AI provider configuration.",
     "deleteFailed": "Delete failed.",
-    "title": "Personal knowledge base",
-    "intro": "Upload reviewer guidelines, journal templates, or reference documents. The AI uses them as RAG context.",
     "uploading": "Uploading and indexing…",
     "drop": "Drop file or <browse>browse</browse>",
     "types": "PDF · DOCX · TXT · MD — max 20 MB",
@@ -2677,7 +2675,12 @@
     "chunks": "{count, plural, one {# chunk} other {# chunks}} · {date}",
     "confirm": "Confirm",
     "cancel": "Cancel",
-    "delete": "Delete"
+    "delete": "Delete",
+    "page": {
+      "eyebrow": "My AI tools",
+      "title": "Knowledge base",
+      "description": "Your own documents, such as reviewer guidelines, templates or reference papers. The AI uses them as context when it helps you review."
+    }
   },
   "testEmail": {
     "sendFailed": "Could not send the test email.",
@@ -2726,7 +2729,7 @@
     "importTitle": "Import framework (JSON)",
     "importing": "Importing…",
     "import": "Import",
-    "eyebrow": "Configure",
+    "eyebrow": "My AI tools",
     "title": "Domain frameworks",
     "pageDescription": "Custom evaluation frameworks for domain-specific manuscript review (LCA, SEM, Clinical Trials, etc.)",
     "new": "New framework",

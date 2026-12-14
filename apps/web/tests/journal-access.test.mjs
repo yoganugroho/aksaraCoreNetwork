@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import {
   GRANTABLE_BY,
   STAFF_ROLES,
+  canConfigureJournals,
   canEditJournal,
   canManageRole,
   canViewStaff,
@@ -95,4 +96,12 @@ test('missing or partial /auth/me data is treated as no access', () => {
   assert.equal(canEditJournal(null, J), false);
   assert.equal(canViewStaff(undefined, J), false);
   assert.equal(canViewStaff({ roles: [] }, J), false); // API without memberships
+});
+
+test('the Configure menu is for platform admins and journal staff only', () => {
+  assert.equal(canConfigureJournals({ roles: ['SUPER_ADMIN'], memberships: [] }), true);
+  for (const role of STAFF_ROLES) assert.equal(canConfigureJournals(member(role, OTHER)), true, role);
+  assert.equal(canConfigureJournals({ roles: [], memberships: [{ journal_id: J, role: 'AUTHOR' }, { journal_id: J, role: 'REVIEWER' }] }), false);
+  assert.equal(canConfigureJournals({ roles: [], memberships: [] }), false);
+  assert.equal(canConfigureJournals(null), false);
 });

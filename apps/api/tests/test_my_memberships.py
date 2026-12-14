@@ -69,6 +69,15 @@ async def test_journals_mine_lists_journals_where_i_hold_roles(setup, client):
     assert alpha["journal"]["id"] == str(setup.alpha.id)
 
 
+async def test_journals_mine_hides_review_guidelines_from_authors(setup, client, db_session):
+    """An author sees the journal they submitted to, not its AI review guidelines."""
+    setup.gamma.review_guidelines = "Be strict with methods."
+    await db_session.commit()
+    setup.current = setup.someone
+    (row,) = (await client.get("/journals/mine")).json()
+    assert (row["journal"]["name"], row["journal"]["review_guidelines"]) == ("Gamma", None)
+
+
 async def test_journals_mine_is_empty_without_journal_roles(setup, client, db_session):
     setup.current = User(
         email="new@example.org", hashed_password="x", full_name="N", is_verified=False

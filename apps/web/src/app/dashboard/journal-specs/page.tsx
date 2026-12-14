@@ -7,8 +7,7 @@ import { useTranslations } from 'next-intl';
 import { apiErrorMessage, isSuperAdmin, journalsApi, JournalRead } from '@/lib/api';
 import { canEditJournal, canViewActivity, canViewAILedger, canViewStaff } from '@/lib/journalAccess';
 import { useAuth } from '@/contexts/AuthContext';
-import { PlusIcon, TrashIcon, PencilIcon, BookOpenIcon, CircleStackIcon, UsersIcon, ClockIcon, Cog6ToothIcon, CpuChipIcon } from '@heroicons/react/24/outline';
-import KnowledgeBaseUploader from '@/components/KnowledgeBaseUploader';
+import { PlusIcon, TrashIcon, PencilIcon, BookOpenIcon, UsersIcon, ClockIcon, Cog6ToothIcon, CpuChipIcon } from '@heroicons/react/24/outline';
 
 // Journal review guidelines feed every reviewer's AI prompts, so the API
 // lets only platform admins create or delete journals, and only admins or
@@ -18,7 +17,6 @@ export default function JournalSpecsPage() {
   const { user } = useAuth();
   const t = useTranslations('journalSpecs');
   const isAdmin = isSuperAdmin(user);
-  const [activeTab, setActiveTab] = useState<'journals' | 'kb'>('journals');
   const [journals, setJournals] = useState<JournalRead[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -119,7 +117,7 @@ export default function JournalSpecsPage() {
         title={t('title')}
         description={t('description')}
         actions={
-          activeTab === 'journals' && !showForm && isAdmin && (
+          !showForm && isAdmin && (
             <button onClick={handleAddNew} className="btn-primary flex items-center gap-2 text-sm">
               <PlusIcon className="w-4 h-4" aria-hidden />
               {t('add')}
@@ -128,33 +126,11 @@ export default function JournalSpecsPage() {
         }
       />
 
-      {/* Tabs */}
-      <div className="flex gap-1 mb-6 p-1 rounded-md bg-surface-sunken">
-        <button
-          onClick={() => setActiveTab('journals')}
-          aria-pressed={activeTab === 'journals'}
-          className={`flex items-center gap-2 text-sm px-4 py-2 rounded-md font-medium border transition-colors cursor-pointer ${
-            activeTab === 'journals' ? 'bg-surface border-border text-text' : 'border-transparent text-text-muted hover:text-text'
-          }`}
-        >
-          <BookOpenIcon className="w-4 h-4" /> {t('profiles')}
-        </button>
-        <button
-          onClick={() => setActiveTab('kb')}
-          aria-pressed={activeTab === 'kb'}
-          className={`flex items-center gap-2 text-sm px-4 py-2 rounded-md font-medium border transition-colors cursor-pointer ${
-            activeTab === 'kb' ? 'bg-surface border-border text-text' : 'border-transparent text-text-muted hover:text-text'
-          }`}
-        >
-          <CircleStackIcon className="w-4 h-4" /> {t('kb')}
-        </button>
-      </div>
-
-      {activeTab === 'journals' && !isAdmin && (
+      {!isAdmin && (
         <p className="text-sm mb-6 text-text-subtle">{t('notAdmin')}</p>
       )}
 
-      {activeTab === 'journals' && deleteError && (
+      {deleteError && (
         <p role="alert" className="text-sm text-danger mb-6">{deleteError}</p>
       )}
 
@@ -234,9 +210,7 @@ export default function JournalSpecsPage() {
         </div>
       )}
 
-      {activeTab === 'kb' ? (
-        <KnowledgeBaseUploader />
-      ) : isLoading ? (
+      {isLoading ? (
         <div className="space-y-3">
           {[1, 2].map((i) => (
             <div key={i} className="card p-5"><div className="skeleton h-10 w-full rounded" /></div>
