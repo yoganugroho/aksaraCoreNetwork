@@ -142,6 +142,40 @@ async def test_the_sample_journal_cant_save_a_key(ac, enabled, world):
     assert r.status_code == 201, r.text
 
 
+# ── The reviewer pool connection ──────────────────────────────────────────
+
+POOL_KEY = {"key": "arnk_0123456789ab", "webhook_secret": "whsec_0123456789ab"}
+
+
+@pytest.fixture
+def pool(monkeypatch):
+    monkeypatch.setattr(settings, "feature_reviewer_pool", True)
+
+
+async def test_visitors_cant_change_the_pool_connection(ac, enabled, pool, world):
+    """It comes from DEMO_ARN_*: no visitor can point ARN's address elsewhere,
+    connect a journal with their own key, or disconnect the sample journal."""
+    body = {"arn_base_url": "https://elsewhere.example.org"}
+    _protected(await ac.put("/admin/pool/settings", json=body, cookies=_as(ADMIN)))
+    for journal, user in (
+        (DEMO_JOURNAL_ID, MANAGER),
+        (world["other"], world["stranger"]),
+    ):
+        url = f"/journals/{journal}/pool"
+        _protected(await ac.put(url, json=POOL_KEY, cookies=_as(user)))
+        _protected(await ac.delete(url, cookies=_as(user)))
+
+
+async def test_without_demo_mode_the_pool_connection_can_change(ac, pool, world):
+    body = {"arn_base_url": "https://arn.example.org"}
+    r = await ac.put("/admin/pool/settings", json=body, cookies=_as(ADMIN))
+    assert r.status_code == 200, r.text
+    r = await ac.put(
+        f"/journals/{DEMO_JOURNAL_ID}/pool", json=POOL_KEY, cookies=_as(MANAGER)
+    )
+    assert r.status_code == 200, r.text
+
+
 # ── Registration and the already-impossible attacks ───────────────────────
 
 

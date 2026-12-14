@@ -37,7 +37,6 @@ def test_demo_mode_starts_with_a_warning(caplog):
         ({"crossref_base_url": "https://doi.crossref.org"}, "CROSSREF_BASE_URL"),
         ({"crossref_base_url": "https://doi.crossref.org/"}, "CROSSREF_BASE_URL"),
         ({"feature_doi_registration": True}, "FEATURE_DOI_REGISTRATION"),
-        ({"feature_reviewer_pool": True}, "FEATURE_REVIEWER_POOL"),
         ({"feature_orcid_auth": True}, "FEATURE_ORCID_AUTH"),
     ],
 )
@@ -59,3 +58,10 @@ def test_the_same_settings_are_fine_without_demo_mode():
 def test_the_test_crossref_is_fine_in_demo_mode():
     s = _settings(feature_demo_mode=True)
     assert s.crossref_base_url == "https://test.crossref.org"
+
+
+def test_the_reviewer_pool_is_allowed_in_demo_mode():
+    """Its ARN connection comes from DEMO_ARN_* and visitors can't change it
+    (test_demo_guards)."""
+    s = _settings(feature_demo_mode=True, feature_reviewer_pool=True)
+    assert s.feature_demo_mode and s.feature_reviewer_pool

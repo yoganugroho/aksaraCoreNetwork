@@ -532,8 +532,39 @@ async def seed(db: AsyncSession, storage) -> bool:
         (SAMPLE_AUTHOR_ID, RoleEnum.AUTHOR),
     ):
         await _ensure_role(db, user_id, DEMO_JOURNAL_ID, role)
+    await _connect_pool(db)
     await db.commit()
     return created
+
+
+async def _connect_pool(db: AsyncSession) -> None:
+    """ARN's address and the sample journal's key, from DEMO_ARN_*. Written
+    on every seed, so a key changed in the environment takes effect on the
+    next deploy. Visitors can't change them (the pool routes refuse)."""
+    from app.core.config import settings
+    from app.pool_connector import connections
+
+    if not settings.feature_reviewer_pool:
+        return
+    values = (
+        settings.demo_arn_base_url,
+        settings.demo_arn_key,
+        settings.demo_arn_webhook_secret,
+    )
+    if not all(values):
+        print(
+            "Reviewer pool not connected: set DEMO_ARN_BASE_URL, DEMO_ARN_KEY "
+            "and DEMO_ARN_WEBHOOK_SECRET."
+        )
+        return
+    await connections.set_base_url(db, settings.demo_arn_base_url)
+    await connections.connect(
+        db,
+        DEMO_JOURNAL_ID,
+        key=settings.demo_arn_key,
+        webhook_secret=settings.demo_arn_webhook_secret,
+        user_id=MANAGER,
+    )
 
 
 async def wipe(db: AsyncSession, storage) -> None:

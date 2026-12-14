@@ -7,6 +7,8 @@ The project uses one version for the whole repository (API and web).
 
 ### Changed
 
+- A public demo can now run with the reviewer pool on. The sample journal's connection to the reviewer network comes from three new settings (`DEMO_ARN_BASE_URL`, `DEMO_ARN_KEY`, `DEMO_ARN_WEBHOOK_SECRET`) and is written on every deploy and nightly reset. On a demo, nobody can change ARN's address or connect or disconnect a journal. Before, the API refused to start with demo mode and the reviewer pool both on.
+
 - The Bahasa Indonesia language pack (`language-packs/id.json`, now version 1.1.0) covers every screen again: free jobs and the manuscript's language in the reviewer pool, the publisher portal, and the new History and Activity wording.
 - The dashboard menu has a new "My AI tools" section for everyone: Knowledge base, Domain frameworks and AI providers. These hold each user's own documents, review criteria and API keys. The "Configure" section, with Journal specs, now shows only to platform admins and journal staff, so authors and reviewers no longer see it.
 - The knowledge base has its own page (Dashboard → My AI tools → Knowledge base) instead of a tab in Journal specs.
@@ -18,6 +20,7 @@ The project uses one version for the whole repository (API and web).
 
 ### Upgrade notes
 
+- Demo instances with `FEATURE_REVIEWER_POOL=true`: add `DEMO_ARN_BASE_URL`, `DEMO_ARN_KEY` and `DEMO_ARN_WEBHOOK_SECRET` to the environment and redeploy, or the sample journal stays unconnected. Other installs need nothing.
 - To get Indonesian on the new screens, install `language-packs/id.json` again (Settings → Language packs, or `python -m app.cli.language_pack install ../../language-packs/id.json` from `apps/api`). Until then those screens show English.
 
 ## 1.1.0 (2026-12-14)

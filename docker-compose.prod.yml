@@ -54,6 +54,10 @@ x-api-environment: &api-env
   # registration, the reviewer pool, ORCID or production Crossref.
   FEATURE_DEMO_MODE: ${FEATURE_DEMO_MODE:-false}
   DEMO_AUTO_RESET: ${DEMO_AUTO_RESET:-false}
+  # The demo's reviewer pool connection, with FEATURE_REVIEWER_POOL (locked)
+  DEMO_ARN_BASE_URL: ${DEMO_ARN_BASE_URL:-}
+  DEMO_ARN_KEY: ${DEMO_ARN_KEY:-}
+  DEMO_ARN_WEBHOOK_SECRET: ${DEMO_ARN_WEBHOOK_SECRET:-}
   ORCID_CLIENT_ID: ${ORCID_CLIENT_ID:-}
   ORCID_CLIENT_SECRET: ${ORCID_CLIENT_SECRET:-}
   ORCID_BASE_URL: ${ORCID_BASE_URL:-https://orcid.org}

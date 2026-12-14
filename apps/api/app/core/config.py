@@ -98,6 +98,11 @@ class Settings(BaseSettings):
     # deployment. demo_auto_reset adds a nightly wipe and reseed.
     feature_demo_mode: bool = False
     demo_auto_reset: bool = False
+    # The demo's reviewer pool (with feature_reviewer_pool): the seed connects
+    # the sample journal with these, and visitors can't change the connection.
+    demo_arn_base_url: str = ""
+    demo_arn_key: str = ""
+    demo_arn_webhook_secret: str = ""
 
     # ORCID linking (SPEC-identity R4; used only with feature_orcid_auth).
     # The secret is only sent server to server, in the code exchange.
@@ -161,8 +166,9 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_demo(self) -> "Settings":
-        """A public demo must never reach the outside world: no real DOIs, no
-        paid reviewer pool, no ORCID (it would need the demo's redirect URI)."""
+        """A public demo must never reach the outside world: no real DOIs and
+        no ORCID (it would need the demo's redirect URI). The reviewer pool is
+        allowed: its ARN connection comes from DEMO_ARN_* and is locked."""
         if not self.feature_demo_mode:
             return self
         clashes = [
@@ -173,7 +179,6 @@ class Settings(BaseSettings):
                     self.crossref_base_url.rstrip("/") == "https://doi.crossref.org",
                 ),
                 ("FEATURE_DOI_REGISTRATION", self.feature_doi_registration),
-                ("FEATURE_REVIEWER_POOL", self.feature_reviewer_pool),
                 ("FEATURE_ORCID_AUTH", self.feature_orcid_auth),
             )
             if on

@@ -13,6 +13,7 @@ from app.cli import seed_demo
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_redis
+from app.core.secrets import decrypt_secret
 from app.core.security import create_access_token
 from app.demo import seed as demo_seed
 from app.demo.accounts import ACCOUNTS, DEMO_JOURNAL_ID
@@ -21,6 +22,7 @@ from app.models import JournalMembership, User
 from app.models.ai_run import AIRun
 from app.models.journal import Journal
 from app.models.manuscript import Manuscript
+from app.models.pool import ConnectionStatus, JournalPoolConnection, PoolSettings
 from app.models.publishing import Article
 from app.services.storage_service import StorageService
 from app.workers import demo_tasks
@@ -231,6 +233,45 @@ async def test_wipe_and_reseed_keeps_the_demo_ids(db_session, storage, seeded):
         )
         == 0
     )
+
+
+# ── The reviewer pool connection ───────────────────────────────────────────
+
+
+@pytest.fixture
+def demo_arn(monkeypatch):
+    monkeypatch.setattr(settings, "feature_reviewer_pool", True)
+    monkeypatch.setattr(settings, "demo_arn_base_url", "https://arn.example.org/")
+    monkeypatch.setattr(settings, "demo_arn_key", "arnk_first0123456")
+    monkeypatch.setattr(settings, "demo_arn_webhook_secret", "whsec_first0123456")
+
+
+async def test_the_seed_connects_the_sample_journal_from_the_env(
+    db_session, storage, demo_arn, monkeypatch
+):
+    await demo_seed.seed(db_session, storage)
+    assert (await db_session.get(PoolSettings, 1)).arn_base_url == (
+        "https://arn.example.org"
+    )
+    connection = await db_session.get(JournalPoolConnection, DEMO_JOURNAL_ID)
+    assert connection.status == ConnectionStatus.CONNECTED.value
+    assert decrypt_secret(connection.key_encrypted) == "arnk_first0123456"
+
+    # A key rotated in the environment takes effect on the next deploy
+    monkeypatch.setattr(settings, "demo_arn_key", "arnk_second123456")
+    await demo_seed.seed(db_session, storage)
+    await db_session.refresh(connection)
+    assert decrypt_secret(connection.key_encrypted) == "arnk_second123456"
+
+
+async def test_without_the_env_the_pool_stays_unconnected(
+    db_session, storage, monkeypatch, capsys
+):
+    monkeypatch.setattr(settings, "feature_reviewer_pool", True)
+    await demo_seed.seed(db_session, storage)
+    assert await db_session.get(PoolSettings, 1) is None
+    assert await db_session.get(JournalPoolConnection, DEMO_JOURNAL_ID) is None
+    assert "DEMO_ARN_KEY" in capsys.readouterr().out
 
 
 # ── The off switch ─────────────────────────────────────────────────────────

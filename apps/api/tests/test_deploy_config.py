@@ -8,6 +8,7 @@ prod Redis requires a password, that the manuscripts bucket is never
 made public, that Postgres keeps its data in the volume, and that every
 image is pinned to a version.
 """
+
 import json
 from pathlib import Path
 
@@ -41,7 +42,10 @@ def test_prod_file_stands_alone(base, prod):
     """Dokploy runs one compose file (Compose Path = ./docker-compose.prod.yml),
     so every base service must come into the prod file through `extends`."""
     for name in base:
-        assert prod[name].get("extends") == {"file": "docker-compose.yml", "service": name}, name
+        assert prod[name].get("extends") == {
+            "file": "docker-compose.yml",
+            "service": name,
+        }, name
     top = yaml.safe_load((REPO_ROOT / "docker-compose.prod.yml").read_text())
     assert set(top["volumes"]) == set(
         yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text())["volumes"]
@@ -59,8 +63,12 @@ def test_prod_postgres_credentials_come_from_the_env(prod):
 
 @pytest.mark.parametrize("service", INFRA_SERVICES)
 def test_production_publishes_no_infra_ports(base, prod, service):
-    published = base.get(service, {}).get("ports", []) + prod.get(service, {}).get("ports", [])
-    assert published == [], f"{service} would be reachable from the internet: {published}"
+    published = base.get(service, {}).get("ports", []) + prod.get(service, {}).get(
+        "ports", []
+    )
+    assert (
+        published == []
+    ), f"{service} would be reachable from the internet: {published}"
 
 
 @pytest.mark.parametrize("service", INFRA_SERVICES)
@@ -106,7 +114,11 @@ def test_storage_enforces_credentials(base, prod):
 
 def test_manuscripts_bucket_is_never_public(base):
     init = base["seaweedfs_init"]
-    text = " ".join(init["entrypoint"]) if isinstance(init["entrypoint"], list) else init["entrypoint"]
+    text = (
+        " ".join(init["entrypoint"])
+        if isinstance(init["entrypoint"], list)
+        else init["entrypoint"]
+    )
     assert "s3.bucket.create -name manuscripts" in text
     for public in ("anonymous", "public", "-acl"):
         assert public not in text, public
@@ -217,7 +229,9 @@ def test_prod_has_a_worker_on_all_queues(prod):
     assert command[:4] == ["celery", "-A", "app.workers.celery_app", "worker"]
     queues = command[command.index("-Q") + 1].split(",")
     assert set(queues) == _routed_queues()
-    assert {"migrate", "redis"} <= set(worker["depends_on"])  # migrate waits for postgres
+    assert {"migrate", "redis"} <= set(
+        worker["depends_on"]
+    )  # migrate waits for postgres
     assert "container_name" not in worker
 
 
@@ -230,8 +244,15 @@ def test_prod_env_has_sync_db_url_and_smtp(prod):
     env = prod["api"]["environment"]
     # Celery tasks use the sync driver; without it the worker can't reach the DB.
     assert env["DATABASE_URL_SYNC"].startswith("${DATABASE_URL_SYNC:?")
-    for key in ("SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD",
-                "SMTP_SECURITY", "MAIL_FROM", "MAIL_FROM_NAME"):
+    for key in (
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "SMTP_USERNAME",
+        "SMTP_PASSWORD",
+        "SMTP_SECURITY",
+        "MAIL_FROM",
+        "MAIL_FROM_NAME",
+    ):
         assert key in env, key
     assert env["PUBLIC_WEB_URL"] == "https://${DOMAIN:?DOMAIN must be set}"
 
@@ -291,7 +312,9 @@ def selfhost():
 
 
 def test_selfhost_caddy_is_the_only_published_service(selfhost):
-    published = {n: s["ports"] for n, s in selfhost["services"].items() if s.get("ports")}
+    published = {
+        n: s["ports"] for n, s in selfhost["services"].items() if s.get("ports")
+    }
     assert list(published) == ["caddy"], published
     assert {"80:80", "443:443"} <= set(published["caddy"])
 
@@ -368,6 +391,8 @@ def test_demo_mode_reaches_the_containers_off_by_default(prod):
     env = prod["api"]["environment"]
     assert env["FEATURE_DEMO_MODE"] == "${FEATURE_DEMO_MODE:-false}"
     assert env["DEMO_AUTO_RESET"] == "${DEMO_AUTO_RESET:-false}"
+    for name in ("DEMO_ARN_BASE_URL", "DEMO_ARN_KEY", "DEMO_ARN_WEBHOOK_SECRET"):
+        assert env[name] == f"${{{name}:-}}"
     assert prod["worker"]["environment"] == env
     assert prod["beat"]["environment"] == env
 

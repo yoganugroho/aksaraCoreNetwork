@@ -49,6 +49,7 @@ from pydantic import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import (
     CurrentUser,
@@ -57,6 +58,7 @@ from app.core.dependencies import (
     require_platform_role,
 )
 from app.core.secrets import decrypt_secret
+from app.demo.guards import demo_protected
 from app.models.journal_membership import RoleEnum
 from app.models.pool import ConnectionStatus, JournalPoolConnection
 from app.models.user import User
@@ -109,6 +111,13 @@ def _read(connection: JournalPoolConnection | None) -> ConnectionRead:
     return ConnectionRead(**connections.view(connection).__dict__)
 
 
+def _demo_locked() -> None:
+    """On a public demo the ARN connection comes from DEMO_ARN_* (the seed
+    writes it): visitors, all of them admins, can't point it elsewhere."""
+    if settings.feature_demo_mode:
+        raise demo_protected("The reviewer pool connection can't change in the demo.")
+
+
 def _arn_failed(exc: ArnError) -> HTTPException:
     """ARN's answer, for the manager: a refused key is theirs to fix."""
     refused = exc.code in ("unauthorized", "key_revoked")
@@ -137,6 +146,7 @@ async def get_settings(
 async def put_settings(
     body: SettingsBody, user: SuperAdmin, db: AsyncSession = Depends(get_db)
 ) -> SettingsRead:
+    _demo_locked()
     try:
         url = await connections.set_base_url(db, body.arn_base_url)
     except connections.BadBaseURLError as exc:
@@ -156,6 +166,7 @@ async def get_connection(
 async def put_connection(
     body: ConnectBody, access: Manager, db: AsyncSession = Depends(get_db)
 ) -> ConnectionRead:
+    _demo_locked()
     connection = await connections.connect(
         db,
         access.journal.id,
@@ -185,6 +196,7 @@ async def test_connection(access: Manager, db: AsyncSession = Depends(get_db)) -
 async def delete_connection(
     access: Manager, db: AsyncSession = Depends(get_db)
 ) -> Response:
+    _demo_locked()
     await connections.disconnect(db, access.journal.id)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

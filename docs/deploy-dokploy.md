@@ -158,7 +158,8 @@ FEATURE_DEMO_MODE=true
 DEMO_AUTO_RESET=true
 ```
 
-- Leave `SMTP_HOST` empty, and keep `FEATURE_DOI_REGISTRATION`, `FEATURE_REVIEWER_POOL` and `FEATURE_ORCID_AUTH` off, with Crossref on its test system. The API refuses to start if demo mode is combined with any of them.
+- Leave `SMTP_HOST` empty, and keep `FEATURE_DOI_REGISTRATION` and `FEATURE_ORCID_AUTH` off, with Crossref on its test system. The API refuses to start if demo mode is combined with any of them.
+- The reviewer pool may stay on (`FEATURE_REVIEWER_POOL=true`). Give the sample journal's connection to the reviewer network in `DEMO_ARN_BASE_URL`, `DEMO_ARN_KEY` (`arnk_…`) and `DEMO_ARN_WEBHOOK_SECRET` (`whsec_…`), taken from the journal's account on the reviewer network. `migrate` writes them on every deploy and after each nightly reset. Visitors can use the pool but can't change ARN's address or connect or disconnect a journal. Without these three variables the pool shows as not connected.
 - Don't add a platform AI key. Visitors can't save keys either, because they all share the demo accounts; the sample manuscript carries a pre-made AI submission check instead.
 - `migrate` seeds the sample journal and the demo accounts on every deploy. It adds only what's missing, so redeploying is safe. With demo mode off it does nothing.
 - To reset by hand: `docker exec aksara_api python -m app.cli.seed_demo --reset`. This empties **every** table and the storage bucket, then seeds again. It refuses unless demo mode is on.
