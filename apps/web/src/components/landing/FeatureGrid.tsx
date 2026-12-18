@@ -9,7 +9,7 @@ export default function FeatureGrid() {
     <section id="features" className="border-b border-border px-4 py-16 sm:px-6 md:py-20">
       <div className="mx-auto max-w-6xl">
         <h2 className="font-serif text-3xl font-semibold text-text">{t('title')}</h2>
-        <dl className="mt-10 grid gap-x-12 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="stagger-children mt-10 grid gap-x-12 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((f) => (
             <div key={f} className="border-t border-border pt-4">
               <dt className="font-medium text-text">{t(`items.${f}.title`)}</dt>

@@ -127,8 +127,8 @@ def _arn_failed(exc: ArnError) -> HTTPException:
         else status.HTTP_502_BAD_GATEWAY,
         detail={
             "code": exc.code,
-            "message": "ARN refused this key. Copy it again from the journal's ARN "
-            "account, or issue a new one there."
+            "message": "Aksara Review refused this key. Copy it again from the journal's "
+            "account on Aksara Review, or issue a new one there."
             if refused
             else exc.message,
         },

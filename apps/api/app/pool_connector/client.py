@@ -55,10 +55,12 @@ class ArnClient:
         set or the journal isn't connected."""
         settings_row = await db.get(PoolSettings, 1)
         if settings_row is None:
-            raise ArnError("not_configured", "ARN's address isn't set.")
+            raise ArnError("not_configured", "Aksara Review's address isn't set.")
         connection = await db.get(JournalPoolConnection, journal_id)
         if connection is None or connection.status != ConnectionStatus.CONNECTED.value:
-            raise ArnError("not_connected", "This journal isn't connected to ARN.")
+            raise ArnError(
+                "not_connected", "This journal isn't connected to Aksara Review."
+            )
         return cls(
             db=db,
             connection=connection,
@@ -86,20 +88,24 @@ class ArnClient:
                 )
         except httpx.HTTPError as exc:
             raise ArnError(
-                "unreachable", f"ARN couldn't be reached ({type(exc).__name__})."
+                "unreachable",
+                f"Aksara Review couldn't be reached ({type(exc).__name__}).",
             ) from exc
         try:
             body = response.json() if response.content else {}
         except ValueError as exc:
             raise ArnError(
                 "bad_response",
-                "ARN answered with something unreadable.",
+                "Aksara Review answered with something unreadable.",
                 response.status_code,
             ) from exc
         if not response.is_success:
             raise ArnError(
                 str(body.get("code") or "arn_error"),
-                str(body.get("message") or f"ARN answered {response.status_code}."),
+                str(
+                    body.get("message")
+                    or f"Aksara Review answered {response.status_code}."
+                ),
                 response.status_code,
             )
         self.connection.last_success_at = datetime.now(UTC)

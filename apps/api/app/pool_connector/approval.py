@@ -54,7 +54,7 @@ async def _pool_review(
             409,
             "add-on-round",
             "Add-on Round",
-            "A third round with a pool reviewer is an ARN add-on job, which "
+            "A third round with a pool reviewer is an add-on job on Aksara Review, which "
             "can't be posted from here yet",
         )
     return a, job, arn_round
@@ -76,7 +76,7 @@ async def _call(arn: ArnClient, path: str, body: dict | None, job: PoolJob) -> d
     except ArnError as exc:
         if exc.status == 409:
             raise problem(
-                409, f"arn-{exc.code}", "Refused by ARN", exc.message
+                409, f"arn-{exc.code}", "Refused by Aksara Review", exc.message
             ) from exc
         raise arn_problem(exc) from exc
     status = _STATUS.get(str(answer.get("status", "")).lower())

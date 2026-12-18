@@ -20,14 +20,58 @@ function AlertDialogOverlay({ className, ...props }: React.ComponentProps<typeof
   );
 }
 
-function AlertDialogContent({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) {
+function resolveOpener(): HTMLElement | null {
+  let el = document.activeElement as HTMLElement | null;
+  const menu = el?.closest<HTMLElement>('[role=menu]');
+  if (menu?.id) el = document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(menu.id)}"]`) ?? el;
+  return el && el !== document.body ? el : null;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+function useTriggerOriginRef<T extends HTMLElement>() {
+  return React.useCallback((node: T | null) => {
+    if (!node) return;
+    const opener = resolveOpener();
+    if (opener && !node.contains(opener)) {
+      const box = node.getBoundingClientRect();
+      const trigger = opener.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0 && (trigger.width > 0 || trigger.height > 0)) {
+        const ox = clamp(trigger.left + trigger.width / 2 - box.left, -80, box.width + 80);
+        const oy = clamp(trigger.top + trigger.height / 2 - box.top, -80, box.height + 80);
+        node.style.transformOrigin = `${ox}px ${oy}px`;
+        return;
+      }
+    }
+    node.style.transformOrigin = 'center';
+  }, []);
+}
+
+function AlertDialogContent({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive.Content>) {
+  const originRef = useTriggerOriginRef<HTMLDivElement>();
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  React.useImperativeHandle(ref, () => contentRef.current as HTMLDivElement);
+  const setRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      contentRef.current = node;
+      originRef(node);
+    },
+    [originRef],
+  );
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
+        ref={setRef}
         className={cn(
           'fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4',
-          'rounded-lg border border-border bg-surface p-6 text-text shadow-overlay animate-fade-in',
+          'rounded-lg border border-border bg-surface p-6 text-text shadow-overlay animate-dialog-in',
           className,
         )}
         {...props}

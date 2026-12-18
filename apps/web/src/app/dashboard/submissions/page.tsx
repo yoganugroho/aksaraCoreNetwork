@@ -60,7 +60,7 @@ export default function MySubmissionsPage() {
         <p className="text-text-muted">{t('empty')}</p>
       )}
       {rows && rows.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="stagger-children space-y-3">
           {rows.map((r) => (
             <li key={r.id} className="card p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">

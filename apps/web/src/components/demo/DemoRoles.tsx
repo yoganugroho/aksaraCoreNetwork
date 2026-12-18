@@ -54,7 +54,7 @@ export default function DemoRoles({ accounts, variant }: { accounts: DemoAccount
   return (
     <div aria-busy={entering !== null}>
       {variant === 'cards' ? (
-        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <ul className="stagger-children grid grid-cols-1 gap-4 lg:grid-cols-3">
           {accounts.map((a) => (
             <li key={a.role} className="card flex flex-col p-6">
               <h2 className="font-serif text-xl font-semibold text-text">{t(`roles.${a.role}.title`)}</h2>

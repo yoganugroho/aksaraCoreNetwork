@@ -187,7 +187,7 @@ export default function DashboardPage() {
           <p className="text-sm text-text-muted">{t('emptyHelp')}</p>
         </div>
       ) : (
-        <ul className="card divide-y divide-border-subtle overflow-hidden">
+        <ul className="stagger-children card divide-y divide-border-subtle overflow-hidden">
           {manuscripts.map((m) => {
             const cfg = statusConfig[m.status];
             const StatusIcon = cfg.icon;

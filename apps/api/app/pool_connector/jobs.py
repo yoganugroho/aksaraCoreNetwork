@@ -78,7 +78,7 @@ def arn_problem(exc: ArnError):
             "connects it in the journal's settings.",
         )
     if exc.status == 422:
-        return problem(422, f"arn-{exc.code}", "Refused by ARN", exc.message)
+        return problem(422, f"arn-{exc.code}", "Refused by Aksara Review", exc.message)
     return problem(502, "arn-unavailable", "Reviewer Pool Unavailable", exc.message)
 
 
@@ -266,7 +266,7 @@ async def invite(
     except ArnError as exc:
         if exc.status == 409:
             raise problem(
-                409, f"arn-{exc.code}", "Refused by ARN", exc.message
+                409, f"arn-{exc.code}", "Refused by Aksara Review", exc.message
             ) from exc
         raise arn_problem(exc) from exc
 

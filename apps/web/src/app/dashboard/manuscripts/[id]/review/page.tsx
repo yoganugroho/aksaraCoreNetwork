@@ -398,7 +398,7 @@ function ReviewerNotesPanel({
         <p className="text-xs font-semibold text-text mb-3">{t('progress')}</p>
         <div className="rounded-full h-1.5 mb-3 bg-border">
           <div
-            className={`h-1.5 rounded-full transition-all duration-500 ${progressPct === 100 ? 'bg-success' : 'bg-brand'}`}
+            className={`h-1.5 rounded-full transition-[width,background-color] duration-[260ms] ease-(--motion-ease-out) ${progressPct === 100 ? 'bg-success' : 'bg-brand'}`}
             style={{ width: `${progressPct}%` }}
           />
         </div>

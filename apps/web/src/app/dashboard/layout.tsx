@@ -231,14 +231,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {navOpen && (
           <div
             aria-hidden
-            className="fixed inset-0 z-40 bg-text/30 lg:hidden"
+            className="fixed inset-0 z-40 bg-text/30 animate-fade-in lg:hidden"
             onClick={closeNav}
           />
         )}
 
         <aside
           id="app-sidebar"
-          className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-surface transition-transform motion-reduce:transition-none lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-surface transition-transform duration-[250ms] ease-(--motion-ease-out) motion-reduce:transition-none lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
             navOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >

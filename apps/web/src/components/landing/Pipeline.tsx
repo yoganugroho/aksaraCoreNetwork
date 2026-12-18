@@ -10,7 +10,7 @@ export default function Pipeline() {
       <div className="mx-auto max-w-6xl">
         <h2 className="font-serif text-3xl font-semibold text-text">{t('title')}</h2>
         <p className="mt-3 max-w-2xl leading-relaxed text-text-muted">{t('intro')}</p>
-        <ol className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="stagger-children mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map((s, i) => (
             <li key={s} className="border-t border-border pt-4">
               <span className="font-serif text-sm tabular-nums text-text-muted">{i + 1}</span>

@@ -98,7 +98,7 @@ async def confirm(
     except ArnError as exc:
         if exc.status == 409:
             raise problem(
-                409, f"arn-{exc.code}", "Refused by ARN", exc.message
+                409, f"arn-{exc.code}", "Refused by Aksara Review", exc.message
             ) from exc
         raise arn_problem(exc) from exc
 

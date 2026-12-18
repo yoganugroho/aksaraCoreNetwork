@@ -42,12 +42,14 @@ def clean_base_url(value: str) -> str:
     parts = urlsplit(value)
     if parts.scheme not in ("https", "http") or not parts.hostname:
         raise BadBaseURLError(
-            "Give ARN's address, like https://reviewer.aksara.science."
+            "Give Aksara Review's address, like https://reviewer.aksara.science."
         )
     if parts.scheme == "http" and parts.hostname not in LOCAL_HOSTS:
-        raise BadBaseURLError("ARN's address must use https.")
+        raise BadBaseURLError("Aksara Review's address must use https.")
     if parts.query or parts.fragment or parts.username or parts.password:
-        raise BadBaseURLError("ARN's address can't carry a query, fragment or login.")
+        raise BadBaseURLError(
+            "Aksara Review's address can't carry a query, fragment or login."
+        )
     return value
 
 
