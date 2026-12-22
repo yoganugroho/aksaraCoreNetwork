@@ -11,6 +11,7 @@ signing off without them. Reviewers, and anyone else, get 404.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -67,39 +68,41 @@ class Progress:
 
 
 async def progress(db: AsyncSession, m: Manuscript) -> Progress:
-    rounds = list(
-        (
-            await db.execute(
-                select(CopyeditRound)
-                .where(CopyeditRound.manuscript_id == m.id)
-                .order_by(CopyeditRound.number)
-            )
-        ).scalars()
-    )
-    galleys = list(
-        (
-            await db.execute(
-                select(File)
-                .where(File.manuscript_id == m.id, File.stage == FileStage.GALLEY)
-                .order_by(File.created_at, File.id)
-            )
-        ).scalars()
-    )
-    proofs = list(
-        (
-            await db.execute(
-                select(Proof)
-                .where(Proof.manuscript_id == m.id)
-                .order_by(Proof.requested_at, Proof.id)
-            )
-        ).scalars()
-    )
-    skip = await db.scalar(
-        select(CopyeditSkip).where(CopyeditSkip.manuscript_id == m.id)
-    )
-    p = Progress(rounds, galleys, proofs, skip, None, None)
-    p.turn, p.since = _turn(m, p)
-    return p
+    return (await progress_of(db, [m]))[m.id]
+
+
+async def progress_of(
+    db: AsyncSession, manuscripts: Sequence[Manuscript]
+) -> dict[uuid.UUID, Progress]:
+    """Each manuscript's progress by id, in a fixed number of queries."""
+    ids = [m.id for m in manuscripts]
+    out = {i: Progress([], [], [], None, None, None) for i in ids}
+    for rnd in await db.scalars(
+        select(CopyeditRound)
+        .where(CopyeditRound.manuscript_id.in_(ids))
+        .order_by(CopyeditRound.number)
+    ):
+        out[rnd.manuscript_id].rounds.append(rnd)
+    for galley in await db.scalars(
+        select(File)
+        .where(File.manuscript_id.in_(ids), File.stage == FileStage.GALLEY)
+        .order_by(File.created_at, File.id)
+    ):
+        out[galley.manuscript_id].galleys.append(galley)
+    for proof in await db.scalars(
+        select(Proof)
+        .where(Proof.manuscript_id.in_(ids))
+        .order_by(Proof.requested_at, Proof.id)
+    ):
+        out[proof.manuscript_id].proofs.append(proof)
+    for skip in await db.scalars(
+        select(CopyeditSkip).where(CopyeditSkip.manuscript_id.in_(ids))
+    ):
+        out[skip.manuscript_id].skip = skip
+    for m in manuscripts:
+        p = out[m.id]
+        p.turn, p.since = _turn(m, p)
+    return out
 
 
 def _latest(*moments: datetime | None) -> datetime | None:
@@ -231,21 +234,15 @@ _PROOF_FIELDS = (
 async def queue(db: AsyncSession, access: JournalAccess) -> list[dict[str, Any]]:
     """Every accepted manuscript not yet scheduled, the staff member may see,
     longest waiting first."""
-    ids = list(
-        (
-            await db.execute(
-                select(Manuscript.id).where(
-                    submission_views.staff_scope(access),
-                    Manuscript.editorial_state.in_(
-                        [s.value for s in IN_PRODUCTION_STATES]
-                    ),
-                )
-            )
-        ).scalars()
+    found = await db.scalars(
+        select(Manuscript).where(
+            submission_views.staff_scope(access),
+            Manuscript.editorial_state.in_([s.value for s in IN_PRODUCTION_STATES]),
+        )
     )
+    progress_by_id = await progress_of(db, found.all())
     out = []
-    for row in await submission_views.rows_for(db, ids):
-        m = await db.get(Manuscript, row["id"])
-        p = await progress(db, m)
+    for row in await submission_views.rows_for(db, list(progress_by_id)):
+        p = progress_by_id[row["id"]]
         out.append({**row, "turn": p.turn, "since": p.since})
     return sorted(out, key=lambda r: r["since"] or r["updated_at"])

@@ -30,6 +30,9 @@ class Settings(BaseSettings):
 
     # Object Storage
     storage_endpoint: str = "http://localhost:9000"
+    # Where the API and worker themselves read and write files. Empty = the
+    # endpoint above, which must be the address browsers can open.
+    storage_internal_endpoint: str = ""
     storage_access_key: str = "acnetwork-dev-key"
     storage_secret_key: str = "acnetwork-dev-secret-change-me"
     storage_bucket: str = "manuscripts"

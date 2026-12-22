@@ -38,7 +38,7 @@ dev-worker: ## Run Celery worker (queues: ai, notifications, events, files, inde
 	cd apps/api && $(PY) -m celery -A app.workers.celery_app worker -Q ai,notifications,events,files,indexing,imports --loglevel=info --concurrency=2
 
 dev-beat: ## Run Celery beat (event outbox sweep and cleanup)
-	cd apps/api && $(PY) -m celery -A app.workers.celery_app beat --schedule=/tmp/acn-celerybeat-schedule --loglevel=info
+	cd apps/api && $(PY) -m celery -A app.workers.beat beat --schedule=/tmp/acn-celerybeat-schedule --loglevel=info
 
 dev: ## Start all services concurrently (requires 'concurrently': pnpm add -g concurrently)
 	@echo "Starting API + Web + Worker..."

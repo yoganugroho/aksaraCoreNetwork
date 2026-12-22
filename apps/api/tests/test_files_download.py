@@ -85,6 +85,23 @@ async def test_link_is_valid_5_minutes_and_streams_under_the_generated_name(
     assert fake_storage == [f.storage_key]
 
 
+async def test_the_database_connection_is_free_while_the_file_streams(
+    world, client, db_session, monkeypatch, fake_storage
+):
+    """Otherwise each slow download holds one, and the pool has 30."""
+    world.current = world.author
+    body = await _link(client, world.files[FileStage.SUBMISSION])
+    held = []
+
+    def open_object(self, key):
+        held.append(db_session.in_transaction())
+        return iter([b"%PDF"]), 4
+
+    monkeypatch.setattr(StorageService, "open_object", open_object)
+    assert (await client.get(body["url"])).content == b"%PDF"
+    assert held == [False]
+
+
 async def test_expired_link_fails(world, client, monkeypatch, fake_storage):
     world.current = world.author
     monkeypatch.setattr(files_router, "DOWNLOAD_TTL", timedelta(seconds=-1))

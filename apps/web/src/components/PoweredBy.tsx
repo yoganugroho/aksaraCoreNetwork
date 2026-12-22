@@ -11,9 +11,9 @@ export default function PoweredBy({ href }: { href: string }) {
       <span>{t('poweredBy')}</span>
       <a href={href} className="inline-flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {/* eslint-disable-next-line @next/next/no-img-element -- small static files; next/image adds nothing here */}
-        <img src="/brand/logo.png" alt="Aksara Core Network" width={85} height={24} className="logo-light h-6 w-auto" />
+        <img src="/brand/logo.webp" alt="Aksara Core Network" width={85} height={24} className="logo-light h-6 w-auto" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/logo-dark.png" alt="Aksara Core Network" width={85} height={24} className="logo-dark h-6 w-auto" />
+        <img src="/brand/logo-dark.webp" alt="Aksara Core Network" width={85} height={24} className="logo-dark h-6 w-auto" />
       </a>
     </p>
   );

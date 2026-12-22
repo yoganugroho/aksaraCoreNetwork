@@ -20,6 +20,7 @@ import json
 import re
 import uuid
 import xml.etree.ElementTree as ET
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -346,23 +347,31 @@ def _header(parent: ET.Element, article: Article, short_name: str) -> None:
     _sub(header, "setSpec", f"journal:{short_name}")
 
 
-async def _record(
+async def _records(
     db: AsyncSession,
     parent: ET.Element,
     prefix: str,
-    article: Article,
-    short_name: str,
+    rows: Sequence[tuple[Article, str]],
 ) -> None:
-    record = _sub(parent, "record")
-    _header(record, article, short_name)
-    if article.status == "WITHDRAWN":  # a deleted record has no metadata
-        return
-    if prefix == "jats":
-        metadata = await jats.document(db, short_name, article.id)
-        metadata.set("xmlns", jats.NAMESPACE)
-    else:
-        metadata = oai_dc.build(await public.article(db, short_name, article.id))
-    _sub(record, "metadata").append(metadata)
+    found = await db.scalars(
+        select(Journal).where(Journal.id.in_({a.journal_id for a, _ in rows}))
+    )
+    journals = {j.id: j for j in found}
+    views = await public.article_views(
+        db, [(journals[a.journal_id], a) for a, _ in rows if a.status != "WITHDRAWN"]
+    )
+    for article, short_name in rows:
+        record = _sub(parent, "record")
+        _header(record, article, short_name)
+        if article.id not in views:  # withdrawn: a deleted record has no metadata
+            continue
+        if prefix == "jats":
+            language = journals[article.journal_id].primary_language
+            metadata = jats.build(views[article.id], language)
+            metadata.set("xmlns", jats.NAMESPACE)
+        else:
+            metadata = oai_dc.build(views[article.id])
+        _sub(record, "metadata").append(metadata)
 
 
 async def _get_record(
@@ -381,7 +390,7 @@ async def _get_record(
         select(jats.has_issn(Journal)).where(Journal.short_name == row[1])
     ):
         raise OaiError("cannotDisseminateFormat", "JATS needs the journal's ISSN")
-    await _record(db, _sub(parent, "GetRecord"), prefix, *row)
+    await _records(db, _sub(parent, "GetRecord"), prefix, [row])
 
 
 async def _list(
@@ -419,10 +428,10 @@ async def _list(
 
     page, more = rows[:PAGE_SIZE], len(rows) > PAGE_SIZE
     el = _sub(parent, verb)
-    for article, short_name in page:
-        if verb == "ListRecords":
-            await _record(db, el, state["prefix"], article, short_name)
-        else:
+    if verb == "ListRecords":
+        await _records(db, el, state["prefix"], page)
+    else:
+        for article, short_name in page:
             _header(el, article, short_name)
 
     cursor = state["cursor"]

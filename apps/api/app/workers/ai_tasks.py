@@ -19,6 +19,7 @@ import json
 import logging
 import re
 import uuid as uuid_module
+from functools import lru_cache
 from typing import Any
 
 from app.ai_gateway import gateway
@@ -35,16 +36,20 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
-def _get_sync_session():
-    """Create a synchronous SQLAlchemy session for use inside Celery tasks."""
+@lru_cache
+def _sync_sessions():
+    """One engine per process, made on first use (so after a worker forks)."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
     from app.core.config import settings
 
-    engine = create_engine(settings.database_url_sync)
-    Session = sessionmaker(bind=engine)
-    return Session()
+    return sessionmaker(create_engine(settings.database_url_sync, pool_pre_ping=True))
+
+
+def _get_sync_session():
+    """Create a synchronous SQLAlchemy session for use inside Celery tasks."""
+    return _sync_sessions()()
 
 
 # ---------------------------------------------------------------------------

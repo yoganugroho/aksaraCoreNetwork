@@ -25,6 +25,8 @@ x-api-environment: &api-env
   DATABASE_URL_SYNC: ${DATABASE_URL_SYNC:?DATABASE_URL_SYNC must be set}
   REDIS_URL: ${REDIS_URL}
   STORAGE_ENDPOINT: ${STORAGE_ENDPOINT}
+  # The API's and worker's own way to storage; empty = STORAGE_ENDPOINT
+  STORAGE_INTERNAL_ENDPOINT: ${STORAGE_INTERNAL_ENDPOINT:-}
   STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
   STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY}
   STORAGE_BUCKET: ${STORAGE_BUCKET}
@@ -112,8 +114,12 @@ services:
       AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY:?STORAGE_SECRET_KEY must be set}
     restart: always
     networks:
-      - default
-      - dokploy-network
+      default:
+        aliases:
+          # For STORAGE_INTERNAL_ENDPOINT: "seaweedfs" could also be another
+          # app's service on dokploy-network.
+          - aksara-storage
+      dokploy-network:
 
   seaweedfs_init:
     extends:
@@ -187,7 +193,7 @@ services:
     command:
       - celery
       - -A
-      - app.workers.celery_app
+      - app.workers.beat
       - beat
       # The image's user can't write to /app; the schedule state is disposable.
       - --schedule=/tmp/celerybeat-schedule
@@ -215,6 +221,10 @@ services:
         NEXT_PUBLIC_APP_URL: https://${DOMAIN:?DOMAIN must be set}
     container_name: aksara_web
     restart: always
+    environment:
+      # Server-side calls go straight to the API container. By container name:
+      # on dokploy-network, "api" could also be another app's service.
+      API_INTERNAL_URL: http://aksara_api:8000
     networks:
       - default
       - dokploy-network

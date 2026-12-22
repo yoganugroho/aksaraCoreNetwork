@@ -27,7 +27,7 @@ CHUNK_OVERLAP = 100  # character overlap between chunks
 # ---------------------------------------------------------------------------
 
 
-def _extract_text_from_bytes(file_bytes: bytes, filename: str) -> str:
+def extract_text(file_bytes: bytes, filename: str) -> str:
     """Extract plain text from PDF, DOCX, or TXT bytes."""
     name_lower = filename.lower()
 
@@ -140,7 +140,7 @@ def _compute_embedding(
 def ingest_document(
     db: Session,
     kb_id: str,
-    file_bytes: bytes,
+    text: str,
     filename: str,
     provider: str,
     model: str,
@@ -148,13 +148,12 @@ def ingest_document(
     base_url: str | None = None,
 ) -> int:
     """
-    Ingest a document into the knowledge base.
+    Ingest a document's text (from extract_text) into the knowledge base.
 
     Steps:
-    1. Extract text
-    2. Chunk text
-    3. Compute embeddings (if provider supports it)
-    4. Store chunks in reviewer_kb_chunks
+    1. Chunk text
+    2. Compute embeddings (if provider supports it)
+    3. Store chunks in reviewer_kb_chunks
 
     Returns:
         Number of chunks stored.
@@ -163,20 +162,17 @@ def ingest_document(
 
     kb_uuid = uuid.UUID(kb_id)
 
-    # Step 1: Extract text
-    logger.info(f"[KB:{kb_id}] Extracting text from '{filename}'")
-    text = _extract_text_from_bytes(file_bytes, filename)
     if not text.strip():
         raise ValueError(f"Could not extract any text from '{filename}'")
 
-    # Step 2: Chunk
+    # Step 1: Chunk
     chunks = _chunk_text(text)
     logger.info(f"[KB:{kb_id}] Split into {len(chunks)} chunks")
 
-    # Step 3: Delete existing chunks for this KB (re-ingestion)
+    # Delete existing chunks for this KB (re-ingestion)
     db.query(ReviewerKBChunk).filter(ReviewerKBChunk.file_id == kb_uuid).delete()
 
-    # Step 4: Embed and store
+    # Steps 2 and 3: Embed and store
     stored = 0
     for i, chunk_text in enumerate(chunks):
         content_hash = hashlib.sha256(chunk_text.encode()).hexdigest()

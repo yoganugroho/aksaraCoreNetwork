@@ -1,17 +1,9 @@
 'use client';
 
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import dynamic from 'next/dynamic';
+
+const ConfirmDialogView = dynamic(() => import('./ConfirmDialogView'), { ssr: false });
 
 export type ConfirmOptions = {
   title: string;
@@ -34,7 +26,6 @@ export function useConfirm(): Confirm {
 }
 
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
-  const t = useTranslations('common');
   const [options, setOptions] = useState<ConfirmOptions | null>(null);
   const resolve = useRef<((ok: boolean) => void) | null>(null);
 
@@ -53,22 +44,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
-      <AlertDialog open={options !== null} onOpenChange={(open) => { if (!open) close(false); }}>
-        {options && (
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{options.title}</AlertDialogTitle>
-              {options.description && <AlertDialogDescription>{options.description}</AlertDialogDescription>}
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t('back')}</AlertDialogCancel>
-              <AlertDialogAction className={options.danger ? 'btn-danger' : undefined} onClick={() => close(true)}>
-                {options.confirmLabel ?? t('confirm')}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        )}
-      </AlertDialog>
+      {options && <ConfirmDialogView options={options} onClose={close} />}
     </ConfirmContext.Provider>
   );
 }

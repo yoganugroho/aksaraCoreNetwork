@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.events import Actor, emit
 from app.files import types as file_types
@@ -166,7 +167,7 @@ class FileService:
 
         file_id = uuid.uuid4()
         key = storage_key(manuscript, file_id, original_filename)
-        self.storage.upload(key, io.BytesIO(data), media_type)
+        await run_in_threadpool(self.storage.upload, key, io.BytesIO(data), media_type)
         file = File(
             id=file_id,
             manuscript_id=manuscript.id,
@@ -215,7 +216,7 @@ class FileService:
         media_type = check_upload(FileStage.GALLEY, data)
         file_id = uuid.uuid4()
         key = f"journals/{journal_id}/{file_id}"
-        self.storage.upload(key, io.BytesIO(data), media_type)
+        await run_in_threadpool(self.storage.upload, key, io.BytesIO(data), media_type)
         file = File(
             id=file_id,
             article_id=article_id,

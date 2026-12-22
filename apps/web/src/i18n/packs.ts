@@ -5,12 +5,12 @@
  * Anything but a pack (404 before L3, an error) means "not installed", and
  * the page stays English.
  */
-import { API_URL } from '@/lib/api';
+import { SERVER_API_URL } from '@/lib/server-url';
 import type { Messages } from './messages';
 
 export async function getLanguagePack(locale: string): Promise<Messages | null> {
   try {
-    const response = await fetch(`${API_URL}/i18n/packs/${encodeURIComponent(locale)}`, {
+    const response = await fetch(`${SERVER_API_URL}/i18n/packs/${encodeURIComponent(locale)}`, {
       next: { revalidate: 300 },
     });
     if (!response.ok) return null;

@@ -10,6 +10,8 @@ image is pinned to a version.
 """
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -235,6 +237,21 @@ def test_prod_has_a_worker_on_all_queues(prod):
     assert "container_name" not in worker
 
 
+def test_every_task_goes_to_a_queue_the_worker_reads():
+    """A task module without a route falls to Celery's default queue, which
+    no worker listens on, so its tasks would wait forever."""
+    from app.workers.celery_app import celery_app
+
+    celery_app.loader.import_default_modules()
+    route = celery_app.amqp.router.route
+    unread = {
+        name
+        for name in celery_app.tasks
+        if name.startswith("app.") and route({}, name)["queue"].name not in _routed_queues()
+    }
+    assert unread == set()
+
+
 def test_worker_and_api_share_one_environment(prod):
     """The worker reads the same settings: DB, storage, AI keys and SMTP."""
     assert prod["worker"]["environment"] == prod["api"]["environment"]
@@ -283,7 +300,7 @@ def test_dev_worker_listens_on_all_queues():
 def test_prod_has_a_beat_service(prod):
     beat = prod["beat"]
     assert beat["build"] == prod["api"]["build"]
-    assert beat["command"][:4] == ["celery", "-A", "app.workers.celery_app", "beat"]
+    assert beat["command"][:4] == ["celery", "-A", "app.workers.beat", "beat"]
     # The image runs as a non-root user that can't write to /app.
     assert any(arg.startswith("--schedule=/tmp/") for arg in beat["command"])
     assert beat["environment"] == prod["api"]["environment"]
@@ -295,7 +312,41 @@ def test_dev_beat_target():
     makefile = (REPO_ROOT / "Makefile").read_text()
     assert "dev-beat:" in makefile
     (line,) = [l for l in makefile.splitlines() if "celery" in l and " beat" in l]
-    assert "-A app.workers.celery_app beat" in line
+    assert "-A app.workers.beat beat" in line
+
+
+def test_beat_keeps_every_schedule_without_loading_the_tasks():
+    """app.workers.beat changes the shared app, so it runs in its own process."""
+    code = """
+import json
+from celery.beat import Scheduler
+from app.workers.beat import celery_app as app
+app.loader.init_worker()
+app.finalize()
+schedule = Scheduler(app=app).schedule
+queue = lambda task: app.amqp.router.route({}, task)["queue"].name
+print(json.dumps({
+    "schedule": {name: queue(e.task) for name, e in schedule.items()},
+    "tasks": [t for t in app.tasks if t.startswith("app.")],
+}))
+"""
+    run = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=REPO_ROOT / "apps" / "api",
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    found = json.loads(run.stdout.splitlines()[-1])
+    assert found["tasks"] == []
+
+    from app.workers.celery_app import celery_app
+
+    route = celery_app.amqp.router.route
+    assert found["schedule"].items() >= {
+        (name, route({}, entry["task"])["queue"].name)
+        for name, entry in celery_app.conf.beat_schedule.items()
+    }
 
 
 def test_selfhost_guide_mentions_beat():
@@ -353,6 +404,18 @@ def test_selfhost_containers_reach_storage_by_its_public_name(selfhost):
     must resolve to Caddy inside the Docker network too."""
     aliases = selfhost["services"]["caddy"]["networks"]["default"]["aliases"]
     assert any("STORAGE_DOMAIN" in a for a in aliases), aliases
+
+
+def test_containers_can_reach_each_other_without_the_public_address(prod):
+    """Server-side pages and file reads stay inside the Docker network."""
+    api, storage = prod["api"], prod["seaweedfs"]
+    host = prod["web"]["environment"]["API_INTERNAL_URL"]
+    assert host == f"http://{api['container_name']}:8000"
+    # Optional: with external S3 storage it stays empty
+    assert api["environment"]["STORAGE_INTERNAL_ENDPOINT"] == (
+        "${STORAGE_INTERNAL_ENDPOINT:-}"
+    )
+    assert "aksara-storage" in storage["networks"]["default"]["aliases"]
 
 
 def test_feature_and_indexing_settings_reach_the_containers(prod):

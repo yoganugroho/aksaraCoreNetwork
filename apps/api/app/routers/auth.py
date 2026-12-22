@@ -11,6 +11,7 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.core.database import get_db
@@ -288,7 +289,9 @@ async def delete_my_account(
     current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    if not verify_password(body.password, current_user.hashed_password):
+    if not await run_in_threadpool(
+        verify_password, body.password, current_user.hashed_password
+    ):
         raise problem(
             403, "wrong-password", "Wrong Password", "The password is incorrect."
         )
@@ -300,7 +303,7 @@ async def delete_my_account(
         storage = StorageService()
         for key in keys:
             try:
-                storage.delete_file(key)
+                await run_in_threadpool(storage.delete_file, key)
             except Exception:
                 logger.warning("Could not delete stored file %s", key)
     response = Response(status_code=status.HTTP_204_NO_CONTENT)

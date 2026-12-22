@@ -2,9 +2,13 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { authApi, UserMe } from '@/lib/api';
+import type { UserMe } from '@/lib/api';
 import { cookieLocale, cookieOutOfStep, uiLanguageCookie } from '@/i18n/locale';
 import { decide } from '@/lib/site-host';
+
+// Loaded when first used, so a journal's public pages, which never ask for
+// the session, don't download the API client.
+const loadAuthApi = async () => (await import('@/lib/api')).authApi;
 
 /**
  * A journal's public site never needs the session: on the journal's own domain
@@ -34,7 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const { data } = await authApi.me();
+      const { data } = await (await loadAuthApi()).me();
       setUser(data);
       // The account's interface language wins (another browser may have
       // changed it): bring the cookie the server reads in step, then re-render.
@@ -67,12 +71,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   const login = async (email: string, password: string) => {
-    await authApi.login({ email, password });
+    await (await loadAuthApi()).login({ email, password });
     await refresh();
   };
 
   const logout = async () => {
-    await authApi.logout();
+    await (await loadAuthApi()).logout();
     setUser(null);
   };
 

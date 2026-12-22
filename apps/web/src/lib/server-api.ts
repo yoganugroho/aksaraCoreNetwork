@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import type { ManuscriptList, ManuscriptDetail, PublicJournal, PublicPublisher, UserMe } from './api';
 import type { PublicArticle, PublicIssue } from './article-meta';
 import { DEMO_DISABLED, type DemoStatus } from './demo';
+import { SERVER_API_URL as API_URL } from './server-url';
 
 export interface PublicIssueRow extends PublicIssue {
   article_count: number;
@@ -36,8 +37,6 @@ export interface Tombstone {
   withdrawn_at: string | null;
   withdrawn_reason: string | null;
 }
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 /**
  * Fetch wrapper for Next.js Server Components.

@@ -16,6 +16,7 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.models.ojs_import import ImportRun
 from app.models.user import User
@@ -72,7 +73,7 @@ async def start(
     run_id = uuid.uuid4()
     key = f"journals/{journal_id}/imports/{run_id}.xml"
     with path.open("rb") as f:
-        StorageService().upload(key, f, "application/xml")
+        await run_in_threadpool(StorageService().upload, key, f, "application/xml")
     run = ImportRun(
         id=run_id,
         journal_id=journal_id,

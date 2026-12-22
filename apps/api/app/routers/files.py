@@ -38,7 +38,7 @@ from app.schemas.file import (
     DownloadLink,
     StaffFileView,
 )
-from app.services.storage_service import StorageService
+from app.services.storage_service import open_for_download
 from app.submissions.service import problem
 
 router = APIRouter(tags=["files"])
@@ -121,7 +121,7 @@ async def stream_file(token: str, db: Db) -> StreamingResponse:
 
     version = await db.get(ManuscriptVersion, file.version_id)
     name = download_name(file, version.number)
-    chunks, length = StorageService().open_object(file.storage_key)
+    chunks, length = await open_for_download(db, file.storage_key)
     headers = {
         "Content-Disposition": f'attachment; filename="{name}"',
         "Cache-Control": "private, no-store",

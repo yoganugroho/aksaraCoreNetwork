@@ -27,6 +27,10 @@ from app.submissions.service import problem
 
 limiter = Limiter(key_func=get_remote_address)
 
+# Public pages are rendered by the web server, so every visitor's reads arrive
+# from its one address: this limit is for the whole site, not one reader.
+SITE_READS = "600/minute"
+
 # ---------------------------------------------------------------------------
 # Redis client (token blacklist)
 # ---------------------------------------------------------------------------

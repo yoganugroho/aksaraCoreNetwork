@@ -155,18 +155,19 @@ async def _articles(db: AsyncSession, issue: Issue) -> list[Article]:
     return list(found.scalars())
 
 
-async def title_of(
-    db: AsyncSession, article: Article, primary: str | None
-) -> str | None:
-    texts = {
-        t.language: t.title
-        for t in (
-            await db.execute(
-                select(ArticleText).where(ArticleText.article_id == article.id)
-            )
-        ).scalars()
+async def titles_of(
+    db: AsyncSession, articles: list[Article], primary: str | None
+) -> dict[uuid.UUID, str | None]:
+    texts: dict[uuid.UUID, dict[str, str | None]] = {a.id: {} for a in articles}
+    found = await db.execute(
+        select(ArticleText).where(ArticleText.article_id.in_(list(texts)))
+    )
+    for t in found.scalars():
+        texts[t.article_id][t.language] = t.title
+    return {
+        article_id: titles.get(primary) or next(iter(titles.values()), None)
+        for article_id, titles in texts.items()
     }
-    return texts.get(primary) or next(iter(texts.values()), None)
 
 
 async def issue_detail(
@@ -175,6 +176,7 @@ async def issue_detail(
     issue = await _issue(db, issue_id, user)
     journal = await db.get(Journal, issue.journal_id)
     articles = await _articles(db, issue)
+    titles = await titles_of(db, articles, journal.primary_language)
     with_galley = set(
         (
             await db.execute(
@@ -187,7 +189,7 @@ async def issue_detail(
     rows = [
         {
             "id": a.id,
-            "title": await title_of(db, a, journal.primary_language),
+            "title": titles[a.id],
             "source": a.source,
             "status": a.status,
             "position": a.position,

@@ -81,13 +81,15 @@ DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres
 DATABASE_URL_SYNC=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
 REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
 STORAGE_ENDPOINT=https://${STORAGE_DOMAIN}
+STORAGE_INTERNAL_ENDPOINT=http://aksara-storage:8333
 ```
 
 Notes:
 
 - The database is reached as `postgres:5432` inside Docker. `5434` is only the development port on your own machine.
-- `STORAGE_ENDPOINT` must be the public `https://` address: the API signs PDF links with it, and the browser opens them. The API and worker also upload through it.
-- The containers call the public addresses too: the web app renders pages by calling `https://<API_DOMAIN>`, and the API uploads to `https://<STORAGE_DOMAIN>`. So the server must be able to resolve and reach its own hostnames.
+- `STORAGE_ENDPOINT` must be the public `https://` address: the API signs PDF links with it, and the browser opens them.
+- `STORAGE_INTERNAL_ENDPOINT` is where the API and worker themselves read and write files: the SeaweedFS container, without a trip through the internet. Leave it out if you use an external S3 store. Without it they use `STORAGE_ENDPOINT`, and the server must then be able to resolve and reach its own files hostname.
+- The web app renders pages by calling the API container directly (`API_INTERNAL_URL`, set in the compose file).
 - Don't set `NEXT_PUBLIC_*` variables. The compose file builds them from `DOMAIN`, `API_DOMAIN` and `STORAGE_ENDPOINT`.
 - Optional settings (email, ORCID, local models, DOI registration, JATS export, OJS import, the reviewer pool) are listed in [`.env.example`](../.env.example) and explained in the [self-hosting guide](self-hosting.md). Add them here the same way and redeploy. Crossref deposits go to its test system until you set `CROSSREF_BASE_URL=https://doi.crossref.org`.
 
@@ -187,6 +189,6 @@ If you change `DOMAIN`, `API_DOMAIN` or `STORAGE_DOMAIN`, redeploy: the web imag
 | `Conflict. The container name "/aksara_api" is already in use` | Another Aksara deploy runs on this host. The container names are fixed for the tunnel, so only one Aksara stack per host. |
 | Sign-in works but sends you back to the sign-in page | Web and API hostnames aren't under the same parent domain, or the site was opened over `http`. |
 | CORS errors in the browser console | `DOMAIN` doesn't match the address in the browser. Fix it and redeploy. |
-| The PDF preview is blank, or uploads fail | `STORAGE_ENDPOINT` isn't `https://<STORAGE_DOMAIN>`, the files hostname isn't routed to `seaweedfs:8333`, or the server can't reach its own files hostname. |
-| Pages show "Application error" / 500, web logs say `getaddrinfo ENOTFOUND <API_DOMAIN>` or `fetch failed` | The web container can't reach the API by its public hostname. Check DNS for `API_DOMAIN` from the server (`docker exec aksara_web wget -qO- https://<API_DOMAIN>/health`). |
+| The PDF preview is blank, or uploads fail | `STORAGE_ENDPOINT` isn't `https://<STORAGE_DOMAIN>`, the files hostname isn't routed to `seaweedfs:8333`, or `STORAGE_INTERNAL_ENDPOINT` isn't `http://aksara-storage:8333` (leave it empty for an external S3 store). |
+| Pages show "Application error" / 500, web logs say `getaddrinfo ENOTFOUND` or `fetch failed` | The web container can't reach the API container. Check that `aksara_api` is running and answers (`docker exec aksara_web wget -qO- http://aksara_api:8000/health`). |
 | A review stays queued | `docker logs <app name>-worker-1`. The worker must be running. |

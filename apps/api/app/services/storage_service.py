@@ -6,18 +6,34 @@ Works with any S3-compatible store: SeaweedFS (bundled compose), AWS S3, R2, etc
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import BinaryIO
+from functools import lru_cache
+from typing import Any, BinaryIO
 
 import boto3
 from botocore.exceptions import ClientError, NoCredentialsError
 from fastapi import HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 
 
+@lru_cache
+def _client(endpoint: str) -> Any:
+    """One client per address: building one is slow, and clients are thread-safe."""
+    return boto3.client(
+        "s3",
+        endpoint_url=endpoint,
+        aws_access_key_id=settings.storage_access_key,
+        aws_secret_access_key=settings.storage_secret_key,
+        use_ssl=settings.storage_use_ssl,
+    )
+
+
 class StorageService:
     """
-    S3-compatible file storage.
+    S3-compatible file storage. Every call but get_presigned_url waits on the
+    network: async code runs them through run_in_threadpool.
 
     Keys are chosen by app.files.service.storage_key:
         journals/{journal_id}/{file_id}                       (journal files)
@@ -27,12 +43,8 @@ class StorageService:
     """
 
     def __init__(self) -> None:
-        self.client = boto3.client(
-            "s3",
-            endpoint_url=settings.storage_endpoint,
-            aws_access_key_id=settings.storage_access_key,
-            aws_secret_access_key=settings.storage_secret_key,
-            use_ssl=settings.storage_use_ssl,
+        self.client = _client(
+            settings.storage_internal_endpoint or settings.storage_endpoint
         )
         self.bucket = settings.storage_bucket
 
@@ -87,7 +99,8 @@ class StorageService:
             str: A presigned URL for direct download.
         """
         try:
-            url = self.client.generate_presigned_url(
+            # The browser opens this one, so never the internal address
+            url = _client(settings.storage_endpoint).generate_presigned_url(
                 "get_object",
                 Params={"Bucket": self.bucket, "Key": key},
                 ExpiresIn=expires_in,
@@ -145,3 +158,16 @@ class StorageService:
             self.client.delete_object(Bucket=self.bucket, Key=key)
         except ClientError:
             pass  # Already deleted or doesn't exist
+
+
+async def open_for_download(
+    db: AsyncSession, key: str
+) -> tuple[Iterator[bytes], int | None]:
+    """
+    open_object for a route that streams the file. A request keeps its
+    database connection until the last byte is sent, so a few slow readers
+    could use up the pool: this gives the connection back first. Read
+    everything the response needs from the database before calling it.
+    """
+    await db.close()
+    return await run_in_threadpool(StorageService().open_object, key)

@@ -224,12 +224,15 @@ export default function ManuscriptDetailPage() {
 
   useEffect(() => {
     loadManuscriptAndJournals();
-    // Poll every 5s while PROCESSING
-    const interval = setInterval(() => {
-      if (manuscript?.status === 'PROCESSING') loadManuscript();
-    }, 5000);
+  }, [loadManuscriptAndJournals]);
+
+  // Poll every 5s while PROCESSING
+  const isProcessing = manuscript?.status === 'PROCESSING';
+  useEffect(() => {
+    if (!isProcessing) return;
+    const interval = setInterval(loadManuscript, 5000);
     return () => clearInterval(interval);
-  }, [loadManuscript, loadManuscriptAndJournals, manuscript?.status]);
+  }, [isProcessing, loadManuscript]);
 
   const handleStartReview = async () => {
     setReviewError('');

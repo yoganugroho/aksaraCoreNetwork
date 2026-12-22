@@ -23,6 +23,7 @@ from typing import Any
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.core.security import hash_password
 from app.models.ai_provider_config import AIProviderConfig
@@ -254,7 +255,9 @@ async def delete_account(db: AsyncSession, user: User) -> list[str]:
     user.orcid_id = None
     user.affiliation = None
     user.expertise_keywords = []
-    user.hashed_password = hash_password(secrets.token_urlsafe(32))
+    user.hashed_password = await run_in_threadpool(
+        hash_password, secrets.token_urlsafe(32)
+    )
     user.is_active = False
     user.tokens_valid_after = datetime.now(UTC)
     return keys

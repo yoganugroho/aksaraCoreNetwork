@@ -17,9 +17,11 @@ from __future__ import annotations
 import json
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import get_db
 from app.core.dependencies import CurrentUser
 
 router = APIRouter()
@@ -125,6 +127,7 @@ async def _sse_event_generator(job_id: str, owner_id: str):
 async def stream_job_events(
     job_id: str,
     current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     """
     Server-Sent Events stream for a review job.
@@ -143,6 +146,8 @@ async def stream_job_events(
             detail="Invalid job_id format",
         )
 
+    # Sign-in is checked; don't hold its connection for the whole stream
+    await db.close()
     return StreamingResponse(
         _sse_event_generator(job_id, str(current_user.id)),
         media_type="text/event-stream",

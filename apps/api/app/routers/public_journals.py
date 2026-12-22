@@ -10,14 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.apc import settings as apc_settings
 from app.core.database import get_db
-from app.core.dependencies import limiter
+from app.core.dependencies import SITE_READS, limiter
 from app.journal_setup import site as journal_site
 from app.journal_setup.catalog import ASSISTANTS, LICENSES
 from app.journal_setup.service import ai_policy_summary, get_journal_settings
 from app.models.journal import Journal
 from app.models.publishing import Issue
 from app.schemas.journal_settings import OpenJournal, PublicAIPolicy, PublicJournal
-from app.services.storage_service import StorageService
+from app.services.storage_service import open_for_download
 from app.submissions.service import problem
 
 router = APIRouter(prefix="/public/journals", tags=["public"])
@@ -83,7 +83,7 @@ async def _public(db: AsyncSession, journal: Journal | None) -> PublicJournal:
 
 
 @router.get("", response_model=list[OpenJournal])
-@limiter.limit("30/minute")
+@limiter.limit(SITE_READS)
 async def list_open_journals(
     request: Request,
     db: AsyncSession = Depends(get_db),
@@ -98,7 +98,7 @@ async def list_open_journals(
 
 
 @router.get("/{short_name}", response_model=PublicJournal)
-@limiter.limit("30/minute")
+@limiter.limit(SITE_READS)
 async def get_public_journal(
     request: Request,
     short_name: str,
@@ -109,7 +109,7 @@ async def get_public_journal(
 
 
 @router.get("/by-domain/{host}", response_model=PublicJournal)
-@limiter.limit("30/minute")
+@limiter.limit(SITE_READS)
 async def get_public_journal_by_domain(
     request: Request,
     host: str,
@@ -132,7 +132,7 @@ async def get_public_asset(
 ) -> StreamingResponse:
     """A branding image (SPEC-journal-setup R8). Assets never change, so cache hard."""
     asset = await journal_site.get_public_asset(db, short_name, asset_id)
-    chunks, length = StorageService().open_object(asset.storage_key)
+    chunks, length = await open_for_download(db, asset.storage_key)
     headers = {
         "Cache-Control": "public, max-age=86400, immutable",
         "ETag": f'"{asset.id}"',

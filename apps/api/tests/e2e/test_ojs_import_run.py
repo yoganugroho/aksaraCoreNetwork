@@ -36,6 +36,7 @@ from app.indexing.crossref import deposits
 from app.models import Article
 from app.models.deposit_attempt import DepositAttempt
 from app.models.domain_event import EventOutbox, OutboxStatus
+from app.models.journal import Journal
 from app.models.journal_indexing_settings import JournalIndexingSettings
 from app.services.storage_service import StorageService
 from app.workers import event_tasks, import_tasks, indexing_tasks
@@ -278,7 +279,12 @@ async def test_ojs_import_run(
     assert queued["deposits"] == [] and no_crossref == []
 
     # 8. "Update DOI links" (indexing X16): each imported DOI once, new page
-    w.journal.issn_online = "2049-3630"
+    # By query: the PDF download above closed the session w.journal came from
+    await db_session.execute(
+        update(Journal)
+        .where(Journal.id == w.journal.id)
+        .values(issn_online="2049-3630")
+    )
     await db_session.execute(
         update(JournalIndexingSettings)
         .where(JournalIndexingSettings.journal_id == w.journal.id)

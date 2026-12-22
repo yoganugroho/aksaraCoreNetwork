@@ -51,6 +51,8 @@ celery_app.conf.update(
         # Crossref and DOAJ deposits (tasks/indexing X11): a slow remote never
         # delays email or AI jobs
         "app.workers.indexing_tasks.*": {"queue": "indexing"},
+        # Calls to the reviewer network, another slow remote
+        "app.workers.pool_tasks.*": {"queue": "indexing"},
         # OJS imports (tasks/ojs-import OI6): one can run for an hour
         "app.workers.import_tasks.*": {"queue": "imports"},
         # The public demo's nightly reset (demo-mode §5.4); no-op elsewhere

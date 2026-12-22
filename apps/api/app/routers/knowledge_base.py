@@ -16,6 +16,7 @@ import uuid
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.core.database import get_db
 from app.core.dependencies import CurrentUser
@@ -113,7 +114,7 @@ async def upload_kb_document(
     from app.models.ai_provider_config import AIProviderConfig
     from app.models.reviewer_knowledge_base import ReviewerKB
     from app.services.ai_provider_service import AIProviderService
-    from app.services.kb_ingestion import ingest_document
+    from app.services.kb_ingestion import extract_text, ingest_document
     from app.workers.ai_tasks import _default_model
 
     # Validate extension
@@ -171,12 +172,17 @@ async def upload_kb_document(
     await db.commit()
     await db.refresh(kb)
 
-    # Run ingestion in sync context (blocking — acceptable for upload)
+    # The request waits for ingestion, which makes one provider call per
+    # chunk: a thread keeps other requests moving, and closing gives this
+    # one's connection back. Text is extracted here because PyMuPDF is not
+    # thread-safe.
     from app.ai_gateway import gateway
     from app.models.ai_run import Audience
     from app.models.domain_event import ActorType
     from app.workers.ai_tasks import _get_sync_session
 
+    await db.close()
+    text = extract_text(file_bytes, filename)
     sync_db = _get_sync_session()
     # Ingestion runs inside this request, so the route sets the gateway
     # context itself (SPEC-ai-gateway R1): the embeddings are the user's.
@@ -187,10 +193,11 @@ async def upload_kb_document(
             requester_type=ActorType.USER,
             requester_id=current_user.id,
         ):
-            chunk_count = ingest_document(
+            chunk_count = await run_in_threadpool(
+                ingest_document,
                 db=sync_db,
                 kb_id=str(kb.id),
-                file_bytes=file_bytes,
+                text=text,
                 filename=filename,
                 provider=provider,
                 model=model,

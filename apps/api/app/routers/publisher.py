@@ -17,12 +17,12 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.dependencies import limiter, require_platform_role
+from app.core.dependencies import SITE_READS, limiter, require_platform_role
 from app.models.journal_membership import RoleEnum
 from app.models.user import User
 from app.publisher import service
 from app.schemas.publisher import PublicPublisher, PublisherRead, PublisherUpdate
-from app.services.storage_service import StorageService
+from app.services.storage_service import StorageService, open_for_download
 
 router = APIRouter(tags=["publisher"])
 
@@ -34,7 +34,7 @@ _READ_LIMIT = 1024 * 1024 + 1
 
 
 @router.get("/public/publisher", response_model=PublicPublisher)
-@limiter.limit("30/minute")
+@limiter.limit(SITE_READS)
 async def get_public_publisher(request: Request, db: DB) -> PublicPublisher:
     return await service.public_view(db)
 
@@ -46,7 +46,7 @@ async def get_publisher_logo(
 ) -> StreamingResponse:
     """A logo id is never reused, so its bytes never change."""
     key, media_type = await service.logo_object(db, logo_id)
-    chunks, length = StorageService().open_object(key)
+    chunks, length = await open_for_download(db, key)
     headers = {
         "Cache-Control": "public, max-age=86400, immutable",
         "ETag": f'"{logo_id}"',

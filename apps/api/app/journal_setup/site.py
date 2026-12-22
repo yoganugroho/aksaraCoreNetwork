@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.events import Actor, emit
 from app.journal_setup.branding import check_orcid, process_image
@@ -251,7 +252,9 @@ async def upload_asset(
         )
     asset_id = uuid.uuid4()
     key = f"journals/{journal.id}/branding/{asset_id}"
-    storage.upload(key, io.BytesIO(image.data), image.media_type)
+    await run_in_threadpool(
+        storage.upload, key, io.BytesIO(image.data), image.media_type
+    )
     if old is not None:
         await db.delete(old)
         await db.flush()  # free the one-logo slot before inserting
@@ -271,7 +274,7 @@ async def upload_asset(
         _record(db, journal, user_id, _FIELD[kind])
     await db.commit()
     if old is not None:
-        storage.delete_file(old.storage_key)
+        await run_in_threadpool(storage.delete_file, old.storage_key)
     return _asset_read(journal, asset)
 
 
@@ -289,7 +292,7 @@ async def delete_asset(
     await db.delete(asset)
     _record(db, journal, user_id, _FIELD.get(asset.kind, _LIST_FIELD[asset.kind]))
     await db.commit()
-    storage.delete_file(asset.storage_key)
+    await run_in_threadpool(storage.delete_file, asset.storage_key)
 
 
 # ── Editorial board ────────────────────────────────────────────────────────
@@ -408,7 +411,7 @@ async def _drop_unused_photo(
     if asset is not None:
         await db.delete(asset)
         await db.commit()
-        storage.delete_file(asset.storage_key)
+        await run_in_threadpool(storage.delete_file, asset.storage_key)
 
 
 async def reorder(
@@ -492,7 +495,7 @@ async def _drop_unused_logo(
     if asset is not None:
         await db.delete(asset)
         await db.commit()
-        storage.delete_file(asset.storage_key)
+        await run_in_threadpool(storage.delete_file, asset.storage_key)
 
 
 async def add_indexer(

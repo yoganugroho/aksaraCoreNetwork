@@ -228,5 +228,5 @@ docker compose logs -f api worker beat
 ## Other setups
 
 - **Dokploy** (with Dokploy Domains or a Cloudflare tunnel). Set the Compose Path to `./docker-compose.prod.yml`, without `docker-compose.selfhost.yml`. Step by step: [Deploy on Dokploy](deploy-dokploy.md).
-- **External S3 storage** (AWS S3, Cloudflare R2, …). Set `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` and `STORAGE_BUCKET` to your bucket; see the comments in [`.env.example`](../.env.example). The bundled SeaweedFS then sits unused, and `STORAGE_DOMAIN` still has to be set to a name that resolves to the server.
+- **External S3 storage** (AWS S3, Cloudflare R2, …). Set `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` and `STORAGE_BUCKET` to your bucket; see the comments in [`.env.example`](../.env.example). Leave `STORAGE_INTERNAL_ENDPOINT` empty: it is only for the bundled storage. The bundled SeaweedFS then sits unused, and `STORAGE_DOMAIN` still has to be set to a name that resolves to the server.
 - **Development on your own machine.** See the Quick Start in the [README](../README.md).

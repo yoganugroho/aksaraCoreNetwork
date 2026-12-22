@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.journal_setup.branding import check_accent, process_image
 from app.journal_setup.site import asset_path
@@ -230,14 +231,16 @@ async def upload_logo(
     row = await _row_or_new(db)
     old = row.logo_id
     new = uuid.uuid4()
-    storage.upload(logo_key(new), io.BytesIO(image.data), image.media_type)
+    await run_in_threadpool(
+        storage.upload, logo_key(new), io.BytesIO(image.data), image.media_type
+    )
     row.logo_id = new
     row.logo_media_type = image.media_type
     row.logo_width = image.width
     row.logo_height = image.height
     await db.commit()
     if old is not None:
-        storage.delete_file(logo_key(old))
+        await run_in_threadpool(storage.delete_file, logo_key(old))
     return _read(row)
 
 
@@ -248,5 +251,5 @@ async def delete_logo(db: AsyncSession, *, storage: StorageService) -> Publisher
     old = row.logo_id
     row.logo_id = row.logo_media_type = row.logo_width = row.logo_height = None
     await db.commit()
-    storage.delete_file(logo_key(old))
+    await run_in_threadpool(storage.delete_file, logo_key(old))
     return _read(row)

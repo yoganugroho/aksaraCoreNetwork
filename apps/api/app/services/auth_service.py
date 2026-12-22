@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 import redis.asyncio as aioredis
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.core.security import (
@@ -87,7 +88,7 @@ class AuthService:
                 f"A user with email '{payload.email}' already exists.",
             )
 
-        hashed = hash_password(payload.password)
+        hashed = await run_in_threadpool(hash_password, payload.password)
         user = await self.repo.create(
             email=payload.email,
             hashed_password=hashed,
@@ -113,7 +114,7 @@ class AuthService:
             )
         user = await self.repo.create(
             email=payload.email,
-            hashed_password=hash_password(payload.password),
+            hashed_password=await run_in_threadpool(hash_password, payload.password),
             full_name=payload.full_name,
             affiliation=payload.affiliation,
         )
@@ -127,7 +128,9 @@ class AuthService:
     async def login(self, payload: LoginRequest) -> TokenResponse:
         user = await self.repo.get_by_email(payload.email)
 
-        if user is None or not verify_password(payload.password, user.hashed_password):
+        if user is None or not await run_in_threadpool(
+            verify_password, payload.password, user.hashed_password
+        ):
             raise problem(
                 401,
                 "invalid-credentials",
@@ -275,7 +278,7 @@ class AuthService:
         if user is None or not user.is_active:
             raise _invalid_link()
 
-        user.hashed_password = hash_password(new_password)
+        user.hashed_password = await run_in_threadpool(hash_password, new_password)
         user.tokens_valid_after = datetime.now(UTC)
         # Redeeming the emailed link proves the user controls the address.
         user.is_verified = True

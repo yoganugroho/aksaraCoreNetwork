@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.dependencies import limiter
+from app.core.dependencies import SITE_READS, limiter
 from app.publishing import public
 from app.schemas.public_articles import PublicArticle, PublicIssueRow, PublicToc
 
@@ -40,7 +40,7 @@ def _gone(withdrawn: public.ArticleWithdrawnError) -> JSONResponse:
 
 
 @router.get("/{short_name}/issues", response_model=list[PublicIssueRow])
-@limiter.limit("60/minute")
+@limiter.limit(SITE_READS)
 async def published_issues(
     request: Request, short_name: str, db: AsyncSession = Depends(get_db)
 ) -> list[dict[str, Any]]:
@@ -48,7 +48,7 @@ async def published_issues(
 
 
 @router.get("/{short_name}/issues/{issue_id}", response_model=PublicToc)
-@limiter.limit("60/minute")
+@limiter.limit(SITE_READS)
 async def table_of_contents(
     request: Request,
     short_name: str,
@@ -63,7 +63,7 @@ async def table_of_contents(
     response_model=PublicArticle,
     responses={410: {"description": "Withdrawn: a problem body with a `tombstone`"}},
 )
-@limiter.limit("60/minute")
+@limiter.limit(SITE_READS)
 async def article(
     request: Request,
     short_name: str,
