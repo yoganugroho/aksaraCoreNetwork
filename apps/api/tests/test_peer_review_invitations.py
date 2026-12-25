@@ -30,7 +30,6 @@ from app.models.review_assignment import ReviewAssignment
 from app.models.reviewer_suggestion import ReviewerSuggestion
 from app.models.user import User
 from app.peer_review import invitations
-from app.workers import file_tasks
 
 NOW = datetime.now(UTC)
 INVITEE_FIELDS = {
@@ -42,13 +41,6 @@ INVITEE_FIELDS = {
     "review_days",
     "editor_message",
 }
-
-
-@pytest.fixture(autouse=True)
-def no_jobs(monkeypatch):
-    monkeypatch.setattr(
-        file_tasks.process_review_copy, "apply_async", lambda *a, **k: None
-    )
 
 
 @pytest.fixture

@@ -9,6 +9,8 @@ import pytest
 from app.ai_gateway import prompts
 from app.ai_gateway.prompts import Prompt, check_lock, get_prompt
 
+from .recorded_answers import AGENT_TEMPLATES
+
 # SHA-256 of each prompt string as it was in the code before it moved to a
 # file (ai_tasks.py and review_agents/agents.py, 2026-11-12). Version 1 must
 # be byte-identical to it.
@@ -36,23 +38,23 @@ def test_version_1_is_the_string_used_before(template_id):
 
 
 def test_the_code_reads_the_registered_text():
-    from app.services.review_agents import agents
-    from app.workers import ai_tasks
+    from app.ai_review import agents, metadata
 
-    assert ai_tasks.REVIEW_SYSTEM_PROMPT == get_prompt("review.system").text
     # Personal mode stays on v1; journal drafts use v2 (SPEC-submissions, task S8).
-    assert ai_tasks.METADATA_SYSTEM_PROMPT == get_prompt("metadata.system", 1).text
-    assert ai_tasks.JOURNAL_METADATA_PROMPT == get_prompt("metadata.system", 2).text
-    for cls in (
+    assert metadata.PERSONAL_PROMPT == get_prompt("metadata.system", 1)
+    assert metadata.JOURNAL_PROMPT == get_prompt("metadata.system", 2)
+    used = [
+        cls(key=None).template.id
+        for cls in (
         agents.ScopeAgent,
         agents.MethodologyAgent,
         agents.WritingAgent,
         agents.ComplianceAgent,
         agents.DomainExpertAgent,
         agents.MetaReviewerAgent,
-    ):
-        name = cls.name.fget(None)
-        assert cls.system_prompt.fget(None) == get_prompt(f"review.{name}").text
+        )
+    ]
+    assert used == list(AGENT_TEMPLATES)
 
 
 def test_the_repository_lock_matches():

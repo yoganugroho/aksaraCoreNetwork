@@ -28,10 +28,11 @@ from app.peer_review.events import (
 )
 from app.pool_connector import hooks, webhooks
 from app.pool_connector.client import ArnError
-from app.workers import file_tasks, pool_tasks
+from app.workers import pool_tasks
 
 from .fake_arn import card, signed, wired
 from .pool_world import build, client_for, open_round
+from .queued_tasks import on_queued
 
 NOW = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
 EMAIL = "ana.reviewer@uni.example"
@@ -47,9 +48,6 @@ JOB = {
 @pytest.fixture(autouse=True)
 def setup(monkeypatch):
     monkeypatch.setattr(settings, "feature_reviewer_pool", True)
-    monkeypatch.setattr(
-        file_tasks.process_review_copy, "apply_async", lambda *a, **k: None
-    )
     monkeypatch.setattr(webhooks, "now", lambda: NOW)
 
 
@@ -57,7 +55,7 @@ def setup(monkeypatch):
 def queued(monkeypatch):
     """The ARN calls hooks queue, instead of Celery."""
     sent: list[tuple] = []
-    monkeypatch.setattr(pool_tasks.tell_arn, "delay", lambda *a: sent.append(a))
+    on_queued(monkeypatch, pool_tasks.tell_arn, lambda *a: sent.append(a))
     return sent
 
 
@@ -461,6 +459,28 @@ async def test_the_task_makes_the_call_and_follows_the_job(world, db_session):
             "cancel",
             {"reason": "editor"},
         )
+
+
+def test_arn_calls_are_retried_for_three_days(monkeypatch, caplog):
+    async def unreachable(*args):
+        raise ArnError("unavailable", "ARN is down", status=503)
+
+    monkeypatch.setattr(pool_tasks, "_tell", unreachable)
+    waits = []
+    monkeypatch.setattr(
+        pool_tasks.tell_arn,
+        "retry",
+        lambda exc, countdown: waits.append(countdown) or exc,
+    )
+    args = ("journal", "job", "release-final", None)
+    for n in range(pool_tasks.tell_arn.max_retries):
+        pool_tasks.tell_arn.apply(args=args, retries=n)
+    assert waits[0] == 60 and max(waits) == 3600
+    assert sum(waits) >= 3 * 24 * 3600
+    assert "gave up" not in caplog.text
+
+    pool_tasks.tell_arn.apply(args=args, retries=pool_tasks.tell_arn.max_retries)
+    assert "gave up on release-final for job job" in caplog.text
 
 
 async def test_the_whole_way_with_the_fake_arn(world, db_session):

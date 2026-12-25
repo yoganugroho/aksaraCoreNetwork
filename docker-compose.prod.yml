@@ -173,6 +173,9 @@ services:
       - ai,notifications,events,files,indexing,imports
       - --loglevel=info
       - --concurrency=2
+    # Time to finish an AI review on a deploy. A killed worker's jobs start again
+    # only after 3 hours (visibility_timeout in app/workers/celery_app.py).
+    stop_grace_period: 10m
     # The image's healthcheck asks for the API on :8000, which a worker never serves.
     healthcheck:
       disable: true

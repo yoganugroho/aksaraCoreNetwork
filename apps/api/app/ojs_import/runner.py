@@ -2,7 +2,7 @@
 Confirming a run and importing it (tasks/ojs-import OI6; SPEC-ojs-import R1,
 R4, R7).
 
-`confirm` moves a READY run with no problems to IMPORTING and queues it.
+`confirm` moves a READY run with no problems to IMPORTING.
 `run_import` re-reads the export and writes it issue by issue and article by
 article through publishing's import path (OI5), each item with its import
 item in its own transaction, acting as the manager who confirmed. What to do
@@ -31,6 +31,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
 from app.events import Actor, emit
 from app.models.journal import Journal
 from app.models.ojs_import import ImportItem, ImportRun
@@ -43,7 +44,7 @@ from app.ojs_import.mapping import map_article, map_issue
 from app.ojs_import.parser import ParsedArticle, ParsedIssue, parse
 from app.ojs_import.planner import GALLEY_LIMIT, ojs_url
 from app.publishing import service as publishing
-from app.submissions.service import problem
+from app.services.task_queue import enqueue
 
 CHANGED_LOCALLY = "It was edited here after it was imported, so it is left as it is."
 
@@ -52,10 +53,16 @@ CHANGED_LOCALLY = "It was edited here after it was imported, so it is left as it
 
 
 async def confirm(
-    db: AsyncSession, journal_id: uuid.UUID, run_id: uuid.UUID, user: User
+    db: AsyncSession,
+    journal_id: uuid.UUID,
+    run_id: uuid.UUID,
+    user: User,
+    *,
+    queue: bool = False,
 ) -> ImportRun:
-    """READY with no problems → IMPORTING, then the import is queued. The
-    caller has checked that `user` manages the journal."""
+    """READY with no problems → IMPORTING. The caller has checked that `user`
+    manages the journal. `queue` the import too, for the worker; the command
+    line runs it itself."""
     run = await db.scalar(
         select(ImportRun).where(ImportRun.id == run_id).with_for_update()
     )
@@ -77,6 +84,10 @@ async def confirm(
         )
     run.status = "IMPORTING"
     run.confirmed_by, run.confirmed_at = user.id, datetime.now(UTC)
+    if queue:
+        from app.workers.import_tasks import run_import as import_task
+
+        enqueue(db, import_task, str(run.id))
     await db.commit()
     await db.refresh(run)
     return run

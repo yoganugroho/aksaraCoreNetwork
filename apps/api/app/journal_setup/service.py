@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from app.core.errors import problem
 from app.events import Actor, emit
 from app.journal_setup.branding import check_accent, check_font, check_template
 from app.journal_setup.catalog import ASSISTANTS, REQUIRED_TO_OPEN
@@ -142,16 +143,7 @@ SETTABLE_FIELDS = frozenset(_FIELDS)
 def _invalid(
     code: int, title: str, detail: str, errors: dict[str, str]
 ) -> HTTPException:
-    return HTTPException(
-        status_code=code,
-        detail={
-            "type": "https://aksara.science/errors/validation",
-            "title": title,
-            "status": code,
-            "detail": detail,
-            "errors": [{"field": f, "message": m} for f, m in sorted(errors.items())],
-        },
-    )
+    return problem(code, "validation", title, detail, dict(sorted(errors.items())))
 
 
 def _plain(v: Any) -> Any:

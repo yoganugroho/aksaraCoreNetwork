@@ -25,19 +25,19 @@ import uuid
 from difflib import SequenceMatcher
 from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.ai_gateway import gateway
 from app.ai_gateway.ledger import record_disposition
 from app.ai_gateway.prompts import get_prompt
-from app.ai_gateway.providers import ChatRequest
+from app.ai_gateway.providers import ChatRequest, ChatResult
 from app.core.config import settings
 from app.decisions import letters, service
 from app.decisions.catalog import TYPES, template_text
+from app.editorial_workflow.actions import act_on
 from app.journal_setup.service import get_ai_policy
-from app.models.ai_run import AIRun, AIRunStatus, Audience, Disposition
+from app.models.ai_run import Audience, Disposition
 from app.models.decision import Decision
 from app.models.domain_event import ActorType
 from app.models.manuscript import Manuscript
@@ -105,7 +105,7 @@ async def offered(db: AsyncSession, m: Manuscript) -> bool:
     )
 
 
-def _call(fields: dict[str, Any], prompt: str) -> str:
+def _call(fields: dict[str, Any], prompt: str) -> ChatResult:
     template = get_prompt(TEMPLATE_ID)
     with gateway.context(**fields):
         return gateway.run(
@@ -116,22 +116,7 @@ def _call(fields: dict[str, Any], prompt: str) -> str:
                 template_id=template.id,
             ),
             template=template,
-        ).text
-
-
-async def _latest_run(db: AsyncSession, m: Manuscript, user: User) -> uuid.UUID:
-    """The run just made: the gateway records it on its own session."""
-    return await db.scalar(
-        select(AIRun.id)
-        .where(
-            AIRun.manuscript_id == m.id,
-            AIRun.assistant == ASSISTANT,
-            AIRun.requester_id == user.id,
-            AIRun.status == AIRunStatus.SUCCEEDED,
         )
-        .order_by(AIRun.created_at.desc())
-        .limit(1)
-    )
 
 
 async def draft(
@@ -139,8 +124,7 @@ async def draft(
 ) -> Decision:
     """Fill the draft's letter from the AI. A refusal raises AIPolicyRefused
     (a 403); the letter is then unchanged."""
-    m, mine = await service._deciders(db, manuscript_id, user)
-    service._awaiting_decision(m)
+    m, mine = await act_on(db, manuscript_id, user, service.EDIT_DRAFT)
     d = await service._draft(db, m, decision_id)
     service._may_send(d.type, mine)
     reviews = await service._submitted_reviews(db, m)
@@ -163,16 +147,15 @@ async def draft(
     }
     # Release the row locks while the model writes; checked again below
     await db.commit()
-    output = await run_in_threadpool(_call, fields, prompt)
-    run_id = await _latest_run(db, m, user)
+    result = await run_in_threadpool(_call, fields, prompt)
+    run_id = result.run_id
 
-    m, mine = await service._deciders(db, manuscript_id, user)
-    service._awaiting_decision(m)
+    m, mine = await act_on(db, manuscript_id, user, service.EDIT_DRAFT)
     d = await service._draft(db, m, decision_id)
     service._may_send(d.type, mine)
     if d.ai_run_id is not None and d.ai_run_id != run_id:
         await record_disposition(db, d.ai_run_id, Disposition.DISCARDED, by=user.id)
-    d.letter_text = d.ai_letter_text = fill(output, values)
+    d.letter_text = d.ai_letter_text = fill(result.text, values)
     d.ai_run_id = run_id
     await db.commit()
     await db.refresh(d)

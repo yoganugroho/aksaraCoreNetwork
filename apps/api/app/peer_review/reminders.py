@@ -21,9 +21,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings as app_settings
+from app.editorial_workflow.state import editors_to_tell
 from app.events import Actor, emit
 from app.journal_setup.service import get_journal_settings
-from app.models.editor_assignment import EditorAssignment
 from app.models.manuscript import Manuscript
 from app.models.review_assignment import AssignmentStatus, ReviewAssignment
 from app.models.review_round import ReviewRound
@@ -68,18 +68,6 @@ class Sent:
     overdue_notices: int = 0
 
 
-async def _editors(db: AsyncSession, m: Manuscript) -> list[User]:
-    rows = await db.execute(
-        select(User)
-        .join(EditorAssignment, EditorAssignment.user_id == User.id)
-        .where(
-            EditorAssignment.manuscript_id == m.id,
-            EditorAssignment.removed_at.is_(None),
-        )
-    )
-    return list(rows.scalars())
-
-
 def _number(settings, m: Manuscript) -> str:
     return f"{settings.short_name.upper()}-{m.number:04d}" if m.number else ""
 
@@ -100,7 +88,7 @@ async def _invitation(
             manuscript_id=m.id,
             payload={"assignment_id": a.id},
         )
-        for editor in await _editors(db, m):
+        for editor in await editors_to_tell(db, m):
             await notify(
                 db,
                 type=NotificationType.PEER_REVIEW_INVITATION_EXPIRED,
@@ -168,7 +156,7 @@ async def _review(
     )
     out.review_reminders += 1
     if index == 2:  # 7 days overdue: tell the editors once
-        for editor in await _editors(db, m):
+        for editor in await editors_to_tell(db, m):
             await notify(
                 db,
                 type=NotificationType.PEER_REVIEW_REVIEW_OVERDUE,

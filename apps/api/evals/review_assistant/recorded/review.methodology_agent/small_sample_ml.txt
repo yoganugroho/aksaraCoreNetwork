@@ -1,0 +1,34 @@
+{
+  "summary": "The reported accuracy is almost certainly an artefact of training and tuning on the same 40 recordings; the clinical claims are not supported.",
+  "score": 2,
+  "comments": [
+    {
+      "type": "major",
+      "content": "Accuracy was measured on the training data: \"hyperparameters were tuned to maximise accuracy on the same data\". Use nested cross-validation or a held-out set.",
+      "evidence_quote": "hyperparameters were tuned to maximise accuracy on the same data"
+    },
+    {
+      "type": "major",
+      "content": "A model with 2.4 million parameters fitted to 40 recordings will overfit; the authors also state that \"No external validation set was available.\"",
+      "evidence_quote": "No external validation set was available."
+    },
+    {
+      "type": "major",
+      "content": "The claim that \"EEG can guide antidepressant choice in routine practice\" goes far beyond what a 40-patient study can show.",
+      "evidence_quote": "These results show that EEG can guide antidepressant choice in routine practice."
+    }
+  ],
+  "recommendation": "reject",
+  "recommendation_justification": "The central result is not valid as analysed.",
+  "required_revisions": [
+    "Re-evaluate the model on data it was not trained or tuned on."
+  ],
+  "major_concerns": [
+    "Training and evaluation on the same data."
+  ],
+  "scores": {
+    "overall": 2,
+    "methodology": 1,
+    "novelty": 5
+  }
+}

@@ -18,6 +18,7 @@ author's marked-up file is stored as COPYEDIT, so it is never a galley.
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import fitz
@@ -25,33 +26,25 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.editorial_workflow.assignments import visible
-from app.editorial_workflow.state import (
-    is_author,
-    is_corresponding_author,
-    is_handling_editor,
-    transition,
-)
-from app.editorial_workflow.transitions import Role
+from app.core.errors import problem
+from app.editorial_workflow.actions import ManuscriptAction, act_on
+from app.editorial_workflow.state import transition
 from app.events import Actor, emit
 from app.files.pdf_anonymize import PdfAnonymizeError, strip_active_content
 from app.files.service import FileService, check_upload
 from app.models.file import File, FileStage
-from app.models.journal_membership import RoleEnum
 from app.models.manuscript import EditorialState, Manuscript
 from app.models.manuscript_version import ManuscriptVersion
 from app.models.production import CopyeditRound, CopyeditSkip, Proof
 from app.models.user import User
 from app.notifications.types import NotificationType
 from app.production import events
-from app.production.catalog import RUNS_PRODUCTION, SIGN_OFF_WITHOUT_AUTHOR_AFTER
+from app.production.catalog import (
+    ANSWERS_FOR_THE_AUTHOR,
+    RUNS_PRODUCTION,
+    SIGN_OFF_WITHOUT_AUTHOR_AFTER,
+)
 from app.production.notices import tell_authors, tell_editors
-from app.submissions.service import problem
-
-_MEMBERSHIP_ROLES = {
-    RoleEnum.EDITOR_IN_CHIEF: Role.EIC,
-    RoleEnum.JOURNAL_MANAGER: Role.MANAGER,
-}
 
 
 def _invalid(field: str, message: str) -> HTTPException:
@@ -77,60 +70,17 @@ def _wrong_state(m: Manuscript) -> HTTPException:
 # ── Who ───────────────────────────────────────────────────────────────────
 
 
-async def _staff(db: AsyncSession, manuscript_id: uuid.UUID, user: User) -> Manuscript:
-    """The manuscript, locked, for someone who runs production (decision 1).
-    Others on the staff list get 403; everyone else, and staff who are
-    authors of it (path 9), 404 from `visible`."""
-    m, roles = await visible(db, manuscript_id, user, lock=True)
-    if not await runs_production(db, m, user, roles):
-        raise problem(
-            403,
-            "forbidden",
-            "Forbidden",
-            "Only the handling editor or editor-in-chief runs production",
-        )
-    return m
-
-
-async def runs_production(
-    db: AsyncSession, m: Manuscript, user: User, roles: frozenset[RoleEnum]
-) -> bool:
-    """`roles` are the caller's journal roles, from `visible`."""
-    mine = {_MEMBERSHIP_ROLES[r] for r in roles if r in _MEMBERSHIP_ROLES}
-    if await is_handling_editor(db, m, user.id):
-        mine.add(Role.HANDLING_EDITOR)
-    return bool(mine & RUNS_PRODUCTION)
-
-
-async def answers_for_the_author(db: AsyncSession, m: Manuscript, user: User) -> bool:
-    return m.owner_id == user.id or await is_corresponding_author(db, m, user.id)
-
-
-async def _author(db: AsyncSession, manuscript_id: uuid.UUID, user: User) -> Manuscript:
-    """The manuscript, locked, for the submitter or the corresponding author
-    (R2). Other authors and its staff get 403; anyone else 404."""
-    m = await db.scalar(
-        select(Manuscript).where(Manuscript.id == manuscript_id).with_for_update()
-    )
-    if m is not None and m.journal_id is not None:
-        if await answers_for_the_author(db, m, user):
-            return m
-        if await is_author(db, m, user.id) or await _is_staff(db, m.id, user):
-            raise problem(
-                403,
-                "forbidden",
-                "Forbidden",
-                "Only the submitter or the corresponding author answers",
-            )
-    raise problem(404, "not-found", "Not Found", "No such manuscript")
-
-
-async def _is_staff(db: AsyncSession, manuscript_id: uuid.UUID, user: User) -> bool:
-    try:
-        await visible(db, manuscript_id, user)
-    except HTTPException:
-        return False
-    return True
+_RUN = ManuscriptAction(
+    RUNS_PRODUCTION, "Only the handling editor or editor-in-chief runs production"
+)
+_IN_PRODUCTION = replace(
+    _RUN,
+    states=frozenset({EditorialState.IN_PRODUCTION}),
+    wrong_state="A manuscript in {state} is not in production",
+)
+_ANSWER = ManuscriptAction(
+    ANSWERS_FOR_THE_AUTHOR, "Only the submitter or the corresponding author answers"
+)
 
 
 async def _accepted_version(db: AsyncSession, m: Manuscript) -> ManuscriptVersion:
@@ -148,7 +98,7 @@ async def _accepted_version(db: AsyncSession, m: Manuscript) -> ManuscriptVersio
 async def skip_copyedit(
     db: AsyncSession, manuscript_id: uuid.UUID, user: User, note: str | None
 ) -> Manuscript:
-    m = await _staff(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, _RUN)
     text = _note(note, required=True)
     actor = Actor.user(user.id)
     await transition(db, m, EditorialState.IN_PRODUCTION, actor, {})
@@ -186,7 +136,7 @@ async def send_round(
     data: bytes,
     filename: str,
 ) -> CopyeditRound:
-    m = await _staff(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, _RUN)
     text = _note(note, required=True)
     state = EditorialState(m.editorial_state)
     if state == EditorialState.IN_COPYEDIT:
@@ -263,7 +213,7 @@ async def approve(
     user: User,
     note: str | None,
 ) -> CopyeditRound:
-    m = await _author(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, _ANSWER)
     rnd = await _round(db, m, number)
     rnd.status = "APPROVED"
     rnd.answered_by, rnd.answered_at = user.id, datetime.now(UTC)
@@ -300,7 +250,7 @@ async def request_changes(
     data: bytes | None,
     filename: str | None,
 ) -> CopyeditRound:
-    m = await _author(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, _ANSWER)
     text = _note(note, required=True)
     rnd = await _round(db, m, number)
     own: File | None = None
@@ -340,16 +290,6 @@ async def request_changes(
 # ── Galley (R3) ───────────────────────────────────────────────────────────
 
 
-def _in_production(m: Manuscript) -> None:
-    if m.editorial_state != EditorialState.IN_PRODUCTION.value:
-        raise problem(
-            409,
-            "invalid-state",
-            "Invalid State",
-            f"A manuscript in {m.editorial_state} is not in production",
-        )
-
-
 async def _unfinished_proof(db: AsyncSession, m: Manuscript) -> Proof | None:
     return await db.scalar(
         select(Proof).where(
@@ -385,8 +325,7 @@ async def upload_galley(
     filename: str,
 ) -> tuple[File, list[str]]:
     """A PDF galley without active content, and warnings ("no-text-layer")."""
-    m = await _staff(db, manuscript_id, user)
-    _in_production(m)
+    m, _ = await act_on(db, manuscript_id, user, _IN_PRODUCTION)
     if await _unfinished_proof(db, m) is not None:
         raise problem(
             409,
@@ -426,8 +365,7 @@ async def upload_galley(
 async def request_proof(
     db: AsyncSession, manuscript_id: uuid.UUID, user: User
 ) -> Proof:
-    m = await _staff(db, manuscript_id, user)
-    _in_production(m)
+    m, _ = await act_on(db, manuscript_id, user, _IN_PRODUCTION)
     galley = await current_galley(db, m)
     if galley is None:
         raise problem(409, "no-galley", "No Galley", "Upload a galley first")
@@ -488,7 +426,7 @@ async def approve_proof(
     user: User,
     note: str | None,
 ) -> Proof:
-    m = await _author(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, _ANSWER)
     proof = await _proof(db, m, proof_id, waiting_for="REQUESTED")
     proof.status = "AUTHOR_APPROVED"
     proof.author_answered_by, proof.author_answered_at = user.id, datetime.now(UTC)
@@ -523,7 +461,7 @@ async def send_corrections(
     data: bytes | None,
     filename: str | None,
 ) -> Proof:
-    m = await _author(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, _ANSWER)
     text = _note(note, required=True)
     proof = await _proof(db, m, proof_id, waiting_for="REQUESTED")
     own: File | None = None
@@ -569,8 +507,7 @@ async def sign_off(
 ) -> Proof:
     """After the author approved, or after the timeout with a reason
     (decision 2). The galley is then ready for `publishing`."""
-    m = await _staff(db, manuscript_id, user)
-    _in_production(m)
+    m, _ = await act_on(db, manuscript_id, user, _IN_PRODUCTION)
     proof = await _proof(db, m, proof_id, waiting_for="REQUESTED AUTHOR_APPROVED")
     now = datetime.now(UTC)
     override = None

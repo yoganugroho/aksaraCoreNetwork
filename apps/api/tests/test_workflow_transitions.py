@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.editorial_workflow import state as state_module
 from app.editorial_workflow.transitions import (
@@ -366,3 +367,57 @@ async def test_eic_of_another_journal_is_refused(world, db_session):
             {},
         )
     assert world.m.editorial_state == State.SUBMITTED.value
+
+
+# --- Two people at once ----------------------------------------------------------
+
+
+async def test_a_move_checks_the_state_as_it_is_now(db_session):
+    """An editor reopening the round loaded the paper just before the
+    editor-in-chief accepted it: the reopening is refused, not saved over it."""
+    author, eic = (
+        User(email=f"{n}@example.org", hashed_password="x", full_name=n)
+        for n in ("author", "eic")
+    )
+    journal = Journal(name="Journal of Ecology", short_name="eco")
+    db_session.add_all([author, eic, journal])
+    await db_session.flush()
+    m = Manuscript(
+        owner_id=author.id,
+        journal_id=journal.id,
+        editorial_state=State.AWAITING_DECISION.value,
+        file_path="",
+        original_filename="",
+    )
+    db_session.add_all(
+        [
+            m,
+            JournalMembership(
+                user_id=eic.id, journal_id=journal.id, role=RoleEnum.EDITOR_IN_CHIEF
+            ),
+        ]
+    )
+    await db_session.commit()
+
+    make = async_sessionmaker(db_session.bind, expire_on_commit=False)
+    async with make() as accepting, make() as reopening:
+        seen = await reopening.get(Manuscript, m.id)
+        await transition(
+            accepting,
+            await accepting.get(Manuscript, m.id),
+            State.ACCEPTED,
+            Actor.user(eic.id),
+            {
+                "decision_id": uuid.uuid4(),
+                "version_id": uuid.uuid4(),
+                "type": "ACCEPT",
+            },
+        )
+        await accepting.commit()
+        with pytest.raises(HTTPException) as refused:
+            await transition(
+                reopening, seen, State.UNDER_REVIEW, Actor.user(eic.id), {}
+            )
+    assert refused.value.status_code == 409
+    await db_session.refresh(m)
+    assert m.editorial_state == State.ACCEPTED.value

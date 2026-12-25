@@ -5,8 +5,14 @@ The project uses one version for the whole repository (API and web).
 
 ## Unreleased
 
+### Added
+
+- Domain frameworks now do something. When you start an AI review of your own manuscript you can pick one of your frameworks, and the Domain Expert agent checks the paper against its criteria. Before, frameworks could be written but no review ever used them.
+
 ### Changed
 
+- Each of the six AI review agents (scope, methodology, writing, compliance, domain expert and summary) now follows its own instructions. Before, all six were sent the same general reviewer instructions, so their comments overlapped. Expect reviews to read differently from earlier ones.
+- An AI review that hits a temporary error is tried again quietly. It shows as failed only after the last attempt. Before, it showed "failed" and then started again.
 - The reviewer pool screens, API error messages, and Bahasa Indonesia language pack now call the reviewer network "Aksara Review" instead of "ARN". Keys (starting with `arnk_`), webhook headers, and environment variables keep their existing names.
 - Subtle motion and transitions across the web app: press feedback on buttons, staggered reveals on dashboard lists, demo role cards, and landing page grids, pop-in animation on the notification menu, trigger-anchored confirmation dialogs, and smoother sidebar and progress bar transitions. All motion turns off when `prefers-reduced-motion` is set.
 - A public demo can now run with the reviewer pool on. The sample journal's connection to the reviewer network comes from three new settings (`DEMO_ARN_BASE_URL`, `DEMO_ARN_KEY`, `DEMO_ARN_WEBHOOK_SECRET`) and is written on every deploy and nightly reset. On a demo, nobody can change ARN's address or connect or disconnect a journal. Before, the API refused to start with demo mode and the reviewer pool both on.
@@ -22,14 +28,35 @@ The project uses one version for the whole repository (API and web).
 
 ### Fixed
 
+- Two people acting on the same manuscript at the same moment can no longer undo each other. Before, two editors starting a review together could open two rounds, and reopening a round could overwrite a decision that had just been sent. The second person is now told the step is no longer possible.
+- A review can no longer be submitted and cancelled at the same moment. Before, both worked, and a finished review could end up cancelled. The second person is now refused.
+- Two quick clicks on "Start AI review", or on the reviewer's AI assistant, no longer start two reviews and two AI bills.
+- Metadata extraction no longer erases a manuscript's title, abstract, keywords or authors when the AI finds none. An answer that can't be read is tried again, and then shows as failed. Before, it counted as a success.
+- A paper no longer stays a draft when its last two co-authors confirm at the same moment.
+- The review page shows live progress again: which agent is working, done or failed. It stayed empty for the whole review. Comments there now show the agent's name ("Methodology") instead of an internal code.
+- An editor who is also an author of a manuscript no longer gets the notices about its reviews. Those emails named the reviewers.
+- Work for the background worker is no longer lost when Redis drops out, or the API stops, just after a change was saved. Emails, AI reviews, the AI submission check, metadata extraction, review copies, OJS imports, Crossref and DOAJ deposits and calls to the reviewer network are saved in the database together with the change, and sent within a minute or two of Redis coming back. Before, the email was never sent, and a manuscript could stay "Processing" for good.
+- Saving a change while Redis is down no longer freezes the API for about 20 seconds. It now takes about a second, however many emails the change sends.
+- Emails, review copies, deposits and reviewer network calls wait until the change behind them is really saved. Some could go out just before, or be dropped when a small part of the same change was undone.
+- Paying a pool reviewer and cancelling a pool job are retried every hour for three days when the reviewer network can't be reached, and then logged as an error. Before, they were dropped after about three hours.
+- Accepting AI suggestions for a draft now saves everything or nothing. When one part was refused, such as a reference that was too long, the other parts were already saved, and trying again added the authors twice.
+- When two AI drafts by the same person finish close together, each decision letter, translation or set of references is recorded against its own AI run.
+- Tasks that wait more than an hour before trying again, such as a Crossref deposit, no longer run twice.
 - Reviewer pool background jobs now run. Checking the reviewer network for news every 5 minutes, and telling it when a review was cancelled, declined or overdue or the final decision was made, went to a queue that no worker reads, so neither ever happened.
 - One slow request no longer holds up everyone else. File uploads and downloads, sign-in, and adding a document to the knowledge base used to stop the whole API while they waited, and each slow download kept a database connection until it finished.
 - The limit of 60 article PDFs a minute is now per reader. All readers shared it, and the next one was told the PDF was not found; a reader over the limit now gets "too many requests".
 - Every event now reads as words instead of an internal code such as `pool_connector.job.posted`. A manuscript's History covers reviewer pool jobs, reviewer invitations and reviews, decisions ("Eve sent the decision: minor revision"), copyediting, proofs and publishing. A journal's Activity page covers settings changes (journal, AI policy, APC and payment details, indexing), AI providers, Crossref and DOAJ deposits, OJS imports, issues and reviewer pool updates.
 - A journal's AI review guidelines are no longer sent to every signed-in user. In the dashboard's journal lists, only platform admins, the journal's staff and its reviewers see them. Assigned reviewers still see them in the reviewer portal.
 
+### Data and schema
+
+- New `queued_tasks` table: work waiting to be sent to the background worker, with its details encrypted. Rows are deleted once sent, so it is normally empty.
+
 ### Upgrade notes
 
+- Run the database migrations (`make migrate`) before starting the new API and worker. The scheduler (`beat`) must be running, because it sends work that couldn't be sent straight away.
+- After a worker crash, the task it was running now starts again after 3 hours instead of 1.
+- On a deploy, the worker now gets up to 10 minutes to finish an AI review (`stop_grace_period` in `docker-compose.prod.yml`), so a deploy can take longer. The first deploy with this version still stops the old worker after 10 seconds: do it when no AI review is running.
 - Dokploy installs with the bundled file storage: add `STORAGE_INTERNAL_ENDPOINT=http://aksara-storage:8333` to the environment and redeploy. Leave it out if you use an external S3 store. `API_INTERNAL_URL`, the web app's address for the API, is already set in `docker-compose.prod.yml`.
 - Installs with `FEATURE_REVIEWER_POOL=true`: jobs queued before this upgrade stay in the old queue. To run them once, start `celery -A app.workers.celery_app worker -Q celery -n backlog@%h --concurrency=1` inside the worker container and stop it with Ctrl+C when it goes quiet. If you have changed the worker's `-Q` list, it must include `indexing`.
 - Demo instances with `FEATURE_REVIEWER_POOL=true`: add `DEMO_ARN_BASE_URL`, `DEMO_ARN_KEY` and `DEMO_ARN_WEBHOOK_SECRET` to the environment and redeploy, or the sample journal stays unconnected. Other installs need nothing.

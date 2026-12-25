@@ -45,6 +45,10 @@ from app.models.review_round import ReviewerAlias, ReviewRound
 from app.models.user import User
 from app.services.ai_provider_service import AIProviderService
 
+from .crossing import crossing
+from .recorded_answers import record
+from .queued_tasks import on_queued
+
 NOW = datetime.now(UTC)
 CANARY = "Ada Canary"
 ANSWER = json.dumps(
@@ -75,8 +79,7 @@ def ai_on(monkeypatch):
 
 @pytest.fixture
 def fake(tmp_path):
-    (tmp_path / "review.system").mkdir()
-    (tmp_path / "review.system" / "default.txt").write_text(ANSWER)
+    record(tmp_path, ANSWER)
     f = FakeProvider(tmp_path)
     with gateway.fake_provider(f):
         yield f
@@ -85,7 +88,7 @@ def fake(tmp_path):
 @pytest.fixture
 def no_side_effects(monkeypatch):
     from app.services.storage_service import StorageService
-    from app.workers import ai_tasks
+    from app.ai_review import progress, text as ai_review_text
 
     downloaded = []
     monkeypatch.setattr(StorageService, "__init__", lambda self: None)
@@ -95,14 +98,14 @@ def no_side_effects(monkeypatch):
         lambda self, key: downloaded.append(key) or b"%PDF",
     )
     monkeypatch.setattr(
-        ai_tasks,
-        "_extract_text_for_file",
+        ai_review_text,
+        "extract_text",
         lambda data, name: {
             "abstract": "We study engines.",
             "full_text": "We study engines.",
         },
     )
-    monkeypatch.setattr(ai_tasks, "_publish_event", lambda *a, **k: None)
+    monkeypatch.setattr(progress, "publish", lambda *a, **k: None)
     return downloaded
 
 
@@ -111,9 +114,7 @@ def queued(monkeypatch):
     from app.workers import ai_tasks
 
     calls = []
-    monkeypatch.setattr(
-        ai_tasks.run_full_review, "delay", lambda *a, **k: calls.append(a)
-    )
+    on_queued(monkeypatch, ai_tasks.run_full_review, lambda *a: calls.append(a))
     return calls
 
 
@@ -324,6 +325,7 @@ async def test_the_portal_offers_it_and_starting_queues_the_review_copy(
             str(w.author.id),
             str(w.a.id),
             str(w.copy.id),
+        None,  # no framework: those are for the owner's own manuscripts
         )
     ]
     # One run at a time
@@ -559,3 +561,15 @@ async def test_with_ai_off_the_portal_is_the_form_and_the_paper(
     r = await client.put(f"{url}/review", json={"recommendation": "ACCEPT"})
     assert r.status_code == 200
     assert (await client.post(f"{url}/submit")).status_code == 200
+
+
+async def test_two_clicks_start_one_run(w, queued):
+    from app.peer_review import assistant
+
+    async def start(db):
+        return await assistant.start(db, w.a.id, await db.get(User, w.reviewer.id))
+
+    first, second = await crossing(w.db, start, start)
+    assert second.detail["type"].endswith("/assistant-running")
+    assert [j.id for j in await _rows(w.db, AIJob)] == [first.id]
+    assert len(queued) == 1

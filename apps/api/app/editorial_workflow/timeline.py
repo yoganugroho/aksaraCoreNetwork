@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
 from app.core.permissions import STAFF_ROLES
 from app.events.read import AuthorView, StaffView, read_timeline
 from app.files.access import ViewerRole, viewer_role
@@ -23,7 +24,6 @@ from app.models.contributor import Contributor
 from app.models.journal_membership import JournalMembership
 from app.models.manuscript import Manuscript
 from app.models.user import User
-from app.submissions.service import problem
 
 
 async def _ids(db: AsyncSession, query) -> frozenset[uuid.UUID]:

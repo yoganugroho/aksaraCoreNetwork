@@ -28,6 +28,7 @@ from app.workers import indexing_tasks
 
 from . import test_crossref_task as _x11
 from .test_crossref_xml import ARTICLE
+from .queued_tasks import on_queued
 
 world, crossref_on, sync_db, no_outbox_delivery = (
     _x11.world,
@@ -328,12 +329,11 @@ def test_the_key_never_reaches_the_log(caplog):
 @pytest.fixture
 def queued(monkeypatch):
     out = []
-    monkeypatch.setattr(
-        indexing_tasks.crossref_deposit, "delay", lambda a: out.append(("CROSSREF", a))
-    )
-    monkeypatch.setattr(
-        indexing_tasks.doaj_push, "delay", lambda a: out.append(("DOAJ", a))
-    )
+    for name, task in (
+        ("CROSSREF", indexing_tasks.crossref_deposit),
+        ("DOAJ", indexing_tasks.doaj_push),
+    ):
+        on_queued(monkeypatch, task, lambda a, name=name: out.append((name, a)))
     return out
 
 

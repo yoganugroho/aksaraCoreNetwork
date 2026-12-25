@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import event as sa_event
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -32,6 +31,7 @@ from app.peer_review.events import (
     ASSIGNMENT_DECLINED,
     ASSIGNMENT_EXPIRED,
 )
+from app.services.task_queue import enqueue
 
 NOT_A_REVISION = ("ACCEPT", "REJECT")
 CANCEL_REASONS = {
@@ -44,14 +44,9 @@ CANCEL_REASONS = {
 def queue_arn_call(db: Session, job: PoolJob, action: str, body: dict | None) -> None:
     """POST /jobs/{job}/{action} with the job's journal's key, once `db`
     commits."""
-    args = (str(job.journal_id), str(job.id), action, body)
+    from app.workers.pool_tasks import tell_arn
 
-    def _send(_session: Session) -> None:
-        from app.workers.pool_tasks import tell_arn
-
-        tell_arn.delay(*args)
-
-    sa_event.listen(db, "after_commit", _send, once=True)
+    enqueue(db, tell_arn, str(job.journal_id), str(job.id), action, body)
 
 
 def release_final(db: Session, event: DomainEvent) -> None:

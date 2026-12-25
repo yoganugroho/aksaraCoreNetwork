@@ -1,6 +1,7 @@
 """
 Celery application configuration.
-Broker and result backend use Redis.
+The broker is Redis. There is no result backend: nothing reads results, and
+with one, queueing work while Redis is down froze the API for 20 seconds.
 """
 
 from celery import Celery
@@ -11,11 +12,11 @@ from app.core.config import settings
 celery_app = Celery(
     "aksara",
     broker=settings.redis_url,
-    backend=settings.redis_url,
     include=[
         "app.workers.ai_tasks",
         "app.workers.notification_tasks",
         "app.workers.event_tasks",
+        "app.workers.queue_tasks",
         "app.workers.file_tasks",
         "app.workers.submission_tasks",
         "app.workers.peer_review_tasks",
@@ -31,7 +32,6 @@ celery_app = Celery(
 celery_app.conf.update(
     task_serializer="json",
     accept_content=["json"],
-    result_serializer="json",
     timezone="UTC",
     enable_utc=True,
     # Task routing
@@ -41,6 +41,8 @@ celery_app.conf.update(
         "app.workers.notification_tasks.*": {"queue": "notifications"},
         # Event handlers (SPEC-events R5)
         "app.workers.event_tasks.*": {"queue": "events"},
+        # Sending the work saved by enqueue() (services/task_queue.py)
+        "app.workers.queue_tasks.*": {"queue": "events"},
         # Review copies: strip, check and scan PDFs (SPEC-files R4)
         "app.workers.file_tasks.*": {"queue": "files"},
         "app.workers.submission_tasks.*": {"queue": "events"},
@@ -61,11 +63,19 @@ celery_app.conf.update(
     # Retry policy
     task_acks_late=True,
     task_reject_on_worker_lost=True,
+    # Redis hands a task out again when it isn't finished after this many
+    # seconds, retry countdowns included. Longer than the longest countdown
+    # (2 hours), so waiting work isn't done twice.
+    broker_transport_options={"visibility_timeout": 3 * 3600},
     worker_prefetch_multiplier=1,  # One task at a time per worker (AI tasks are heavy)
     # Run by the separate `beat` service (make dev-beat; docker-compose.prod.yml)
     beat_schedule={
         "events-sweep-outbox": {
             "task": "app.workers.event_tasks.sweep_outbox",
+            "schedule": 60.0,
+        },
+        "queue-sweep": {
+            "task": "app.workers.queue_tasks.sweep_queued",
             "schedule": 60.0,
         },
         "events-cleanup-outbox": {

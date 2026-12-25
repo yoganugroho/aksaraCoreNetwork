@@ -36,10 +36,10 @@ def offline_pipeline(monkeypatch):
     """The review pipeline without Redis events or the personal knowledge base."""
     from app.core.config import settings
     from app.services import rag_retrieval
-    from app.workers import ai_tasks
+    from app.ai_review import progress
 
     monkeypatch.setattr(settings, "feature_ai_reviewer", True)
-    monkeypatch.setattr(ai_tasks, "_publish_event", lambda *a, **k: None)
+    monkeypatch.setattr(progress, "publish", lambda *a, **k: None)
     monkeypatch.setattr(rag_retrieval, "retrieve_context", lambda **kw: "")
 
 

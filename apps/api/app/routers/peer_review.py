@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import CurrentUser
-from app.editorial_workflow.assignments import visible
+from app.editorial_workflow.actions import visible
 from app.files.review_copy import is_releasable
 from app.files.service import download_name
 from app.models.file import File

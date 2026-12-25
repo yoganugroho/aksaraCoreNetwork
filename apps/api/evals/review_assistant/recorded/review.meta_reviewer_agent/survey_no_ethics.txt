@@ -1,0 +1,34 @@
+{
+  "summary": "A descriptive survey that collected identifying and sensitive data with no ethics approval or consent procedure described.",
+  "score": 4,
+  "comments": [
+    {
+      "type": "major",
+      "content": "The questionnaire \"collected age, subject taught, school name and free-text descriptions of classroom incidents involving students\", but no ethics approval or informed consent is reported.",
+      "evidence_quote": "The questionnaire collected age, subject taught, school name and free-text descriptions of classroom incidents involving students."
+    },
+    {
+      "type": "major",
+      "content": "The sampling limits generalisation: the authors note the sample \"may over-represent teachers interested in technology\".",
+      "evidence_quote": "may over-represent teachers interested in technology"
+    },
+    {
+      "type": "minor",
+      "content": "Report the response rate; the paper states only that \"An online questionnaire was distributed through two teachers' mailing lists.\"",
+      "evidence_quote": "An online questionnaire was distributed through two teachers' mailing lists."
+    }
+  ],
+  "recommendation": "major_revision",
+  "recommendation_justification": "Missing ethics approval and consent for identifying data.",
+  "required_revisions": [
+    "Report ethics approval and the consent procedure, or explain why none was needed."
+  ],
+  "major_concerns": [
+    "No ethics approval for data that identify schools and students."
+  ],
+  "scores": {
+    "overall": 4,
+    "methodology": 4,
+    "novelty": 5
+  }
+}

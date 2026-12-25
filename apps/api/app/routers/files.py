@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import CurrentUser
+from app.core.errors import problem
 from app.core.security import (
     JWTError,
     create_file_download_token,
@@ -39,7 +40,6 @@ from app.schemas.file import (
     StaffFileView,
 )
 from app.services.storage_service import open_for_download
-from app.submissions.service import problem
 
 router = APIRouter(tags=["files"])
 

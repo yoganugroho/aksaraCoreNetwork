@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
+from app.core.errors import problem
 from app.events import Actor, emit
 from app.journal_setup.branding import check_orcid, process_image
 from app.journal_setup.events import SETTINGS_CHANGED
@@ -39,21 +40,10 @@ from app.schemas.journal_site import (
     SiteRead,
 )
 from app.services.storage_service import StorageService
-from app.submissions.service import problem
 
 
-def _problem(
-    code: int, title: str, detail: str, field: str | None = None
-) -> HTTPException:
-    body = {
-        "type": "https://aksara.science/errors/validation",
-        "title": title,
-        "status": code,
-        "detail": detail,
-    }
-    if field:
-        body["errors"] = [{"field": field, "message": detail}]
-    return HTTPException(status_code=code, detail=body)
+def _invalid(code: int, title: str, detail: str, field: str) -> HTTPException:
+    return problem(code, "validation", title, detail, {field: detail})
 
 
 def _not_found(what: str) -> HTTPException:
@@ -241,7 +231,7 @@ async def upload_asset(
         image = process_image(data, kind)
     except ValueError as exc:
         code = getattr(exc, "status", 415)
-        raise _problem(code, "Image Not Accepted", str(exc), "file") from None
+        raise _invalid(code, "Image Not Accepted", str(exc), "file") from None
 
     old = None
     if kind in (AssetKind.LOGO, AssetKind.COVER):
@@ -302,7 +292,7 @@ async def _checked(db: AsyncSession, journal: Journal, body: BoardMemberWrite) -
     values = body.model_dump()
     values["name"] = values["name"].strip()
     if not values["name"]:
-        raise _problem(
+        raise _invalid(
             422, "Invalid Board Member", "A board member needs a name", "name"
         )
     for field in ("title", "affiliation"):
@@ -311,7 +301,7 @@ async def _checked(db: AsyncSession, journal: Journal, body: BoardMemberWrite) -
         try:
             values["orcid_ref"] = check_orcid(values["orcid_ref"])
         except ValueError as exc:
-            raise _problem(422, "Invalid Board Member", str(exc), "orcid_ref") from None
+            raise _invalid(422, "Invalid Board Member", str(exc), "orcid_ref") from None
     else:
         values["orcid_ref"] = None
     if values["photo_asset_id"]:
@@ -321,7 +311,7 @@ async def _checked(db: AsyncSession, journal: Journal, body: BoardMemberWrite) -
             or photo.journal_id != journal.id
             or photo.kind != AssetKind.BOARD_PHOTO
         ):
-            raise _problem(
+            raise _invalid(
                 422,
                 "Invalid Board Member",
                 "Upload the photo as a board photo first",
@@ -419,7 +409,7 @@ async def reorder(
 ) -> SiteRead:
     board = await _board(db, journal.id)
     if sorted(ids) != sorted(m.id for m in board):
-        raise _problem(
+        raise _invalid(
             422, "Invalid Order", "Send every board member exactly once", "ids"
         )
     by_id = {m.id: m for m in board}
@@ -439,7 +429,7 @@ BADGE_HOSTS = frozenset({"www.scimagojr.com", "scimagojr.com", "openjr.org"})
 
 
 def _bad_indexer(detail: str, field: str) -> HTTPException:
-    return _problem(422, "Invalid Indexing Entry", detail, field)
+    return _invalid(422, "Invalid Indexing Entry", detail, field)
 
 
 async def _checked_indexer(
@@ -563,7 +553,7 @@ async def reorder_indexers(
 ) -> SiteRead:
     current = await _indexers(db, journal.id)
     if sorted(ids) != sorted(i.id for i in current):
-        raise _problem(
+        raise _invalid(
             422, "Invalid Order", "Send every indexing entry exactly once", "ids"
         )
     by_id = {i.id: i for i in current}

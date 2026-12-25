@@ -56,12 +56,11 @@ async def upload(
     try:
         path = tmp / "export.xml"
         await runs.save_upload(request.stream(), path)
-        run = await runs.start(db, access.journal.id, access.user, path, ojs_base_url)
+        run = await runs.start(
+            db, access.journal.id, access.user, path, ojs_base_url, queue=True
+        )
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    from app.workers.import_tasks import dry_run
-
-    dry_run.delay(str(run.id))
     return run
 
 
@@ -109,11 +108,7 @@ async def put_fills(
     access: Manager,
     db: AsyncSession = Depends(get_db),
 ) -> ImportRunView:
-    run = await fills.save(db, access.journal.id, run_id, access.user, body)
-    from app.workers.import_tasks import dry_run
-
-    dry_run.delay(str(run.id))
-    return run
+    return await fills.save(db, access.journal.id, run_id, access.user, body)
 
 
 @router.post(
@@ -124,8 +119,4 @@ async def put_fills(
 async def confirm(
     run_id: uuid.UUID, access: Manager, db: AsyncSession = Depends(get_db)
 ) -> ImportRunView:
-    run = await runner.confirm(db, access.journal.id, run_id, access.user)
-    from app.workers.import_tasks import run_import
-
-    run_import.delay(str(run.id))
-    return run
+    return await runner.confirm(db, access.journal.id, run_id, access.user, queue=True)

@@ -30,17 +30,24 @@ import {
   DocumentMagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
 import { CheckCircleIcon as CheckCircleSolid } from '@heroicons/react/24/solid';
+import {
+  AGENT_LABELS,
+  AgentProgress,
+  END_EVENTS,
+  PROGRESS_EVENTS,
+  nextProgress,
+} from '@/lib/review-progress';
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
-// Agent names are manuscripts.workspace.agents.<key>
+// Keys are the API's agent names; labels are manuscripts.workspace.agents.<AGENT_LABELS>
 const agentMeta: Record<string, { color: string; Icon: React.ElementType }> = {
-  scope_review:       { color: 'text-text-muted', Icon: DocumentMagnifyingGlassIcon },
-  methodology_review: { color: 'text-text-muted', Icon: BeakerIcon },
-  writing_review:     { color: 'text-text-muted', Icon: PencilSquareIcon },
-  compliance_review:  { color: 'text-text-muted', Icon: ShieldCheckIcon },
-  domain_expert:      { color: 'text-text-muted', Icon: AcademicCapIcon },
-  meta_review:        { color: 'text-text-muted', Icon: ChatBubbleLeftEllipsisIcon },
+  scope_agent:         { color: 'text-text-muted', Icon: DocumentMagnifyingGlassIcon },
+  methodology_agent:   { color: 'text-text-muted', Icon: BeakerIcon },
+  writing_agent:       { color: 'text-text-muted', Icon: PencilSquareIcon },
+  compliance_agent:    { color: 'text-text-muted', Icon: ShieldCheckIcon },
+  domain_expert_agent: { color: 'text-text-muted', Icon: AcademicCapIcon },
+  meta_reviewer_agent: { color: 'text-text-muted', Icon: ChatBubbleLeftEllipsisIcon },
 };
 
 const severityColor: Record<string, string> = {
@@ -67,18 +74,12 @@ const EXPORT_FORMATS: Record<ExportFormat, { mime: string; ext: string }> = {
 
 // ── SSE Agent Progress ────────────────────────────────────────────────────
 
-interface AgentEvent {
-  agent: string;
-  status: 'started' | 'completed' | 'failed';
-  message?: string;
-}
-
 function AgentProgressPanel({ jobId, onDone }: {
   jobId?: string;
   onDone: () => void;
 }) {
   const t = useTranslations('manuscripts.workspace');
-  const [events, setEvents] = useState<AgentEvent[]>([]);
+  const [progress, setProgress] = useState<AgentProgress>({});
   const [done, setDone] = useState(false);
   const esRef = useRef<EventSource | null>(null);
 
@@ -88,33 +89,21 @@ function AgentProgressPanel({ jobId, onDone }: {
     const es = new EventSource(url, { withCredentials: true });
     esRef.current = es;
 
-    es.onmessage = (evt) => {
-      try {
-        const data = JSON.parse(evt.data) as AgentEvent & { type?: string };
-        if (data.type === 'done' || data.agent === 'done') {
-          setDone(true);
-          es.close();
-          onDone();
-          return;
-        }
-        if (data.agent) {
-          setEvents((prev) => {
-            const idx = prev.findIndex((e) => e.agent === data.agent);
-            if (idx >= 0) {
-              const updated = [...prev];
-              updated[idx] = data;
-              return updated;
-            }
-            return [...prev, data];
-          });
-        }
-      } catch { /* ignore */ }
-    };
-
-    es.onerror = () => {
+    const end = () => {
       setDone(true);
       es.close();
       onDone();
+    };
+    for (const name of PROGRESS_EVENTS) {
+      es.addEventListener(name, (evt) => {
+        const data = JSON.parse(evt.data);
+        setProgress((prev) => nextProgress(prev, name, data));
+      });
+    }
+    for (const name of END_EVENTS) es.addEventListener(name, end);
+    es.onerror = () => {
+      // A dropped connection: the browser connects again by itself
+      if (es.readyState !== EventSource.CONNECTING) end();
     };
 
     return () => { es.close(); };
@@ -135,22 +124,17 @@ function AgentProgressPanel({ jobId, onDone }: {
       </div>
       <div className="space-y-2">
         {Object.entries(agentMeta).map(([key, meta]) => {
-          const evt = events.find((e) => e.agent === key);
+          const status = progress[key];
           return (
             <div key={key} className="flex items-center gap-2.5 text-xs">
               <div className="w-4 h-4 flex items-center justify-center flex-shrink-0">
-                {evt?.status === 'completed' && <CheckCircleSolid className="w-4 h-4 text-success" />}
-                {evt?.status === 'started' && <ArrowPathIcon className="w-3.5 h-3.5 animate-spin text-text-muted" />}
-                {evt?.status === 'failed' && <XMarkIcon className="w-4 h-4 text-danger" />}
-                {!evt && <div className="w-2 h-2 rounded-full bg-border" />}
+                {status === 'completed' && <CheckCircleSolid className="w-4 h-4 text-success" />}
+                {status === 'started' && <ArrowPathIcon className="w-3.5 h-3.5 animate-spin text-text-muted" />}
+                {status === 'failed' && <XMarkIcon className="w-4 h-4 text-danger" />}
+                {!status && <div className="w-2 h-2 rounded-full bg-border" />}
               </div>
-              <meta.Icon className={`w-3.5 h-3.5 flex-shrink-0 ${evt ? meta.color : 'text-text-subtle'}`} />
-              <span className={evt ? 'text-text' : 'text-text-subtle'}>{t(`agents.${key}`)}</span>
-              {evt?.message && (
-                <span className="ml-auto truncate max-w-[120px] text-text-muted">
-                  {evt.message}
-                </span>
-              )}
+              <meta.Icon className={`w-3.5 h-3.5 flex-shrink-0 ${status ? meta.color : 'text-text-subtle'}`} />
+              <span className={status ? 'text-text' : 'text-text-subtle'}>{t(`agents.${AGENT_LABELS[key]}`)}</span>
             </div>
           );
         })}
@@ -190,8 +174,8 @@ function CommentCard({
     color: 'text-text-muted',
     Icon: ChatBubbleLeftEllipsisIcon,
   };
-  const agentLabel = agentMeta[comment.agent_name || '']
-    ? t(`agents.${comment.agent_name}`)
+  const agentLabel = AGENT_LABELS[comment.agent_name || '']
+    ? t(`agents.${AGENT_LABELS[comment.agent_name || '']}`)
     : comment.agent_name || t('agent');
   const severity = comment.severity || comment.comment_type;
   const style = statusStyle[comment.status];
@@ -498,7 +482,7 @@ export default function ReviewWorkspacePage() {
 
       // Check for running job
       const running = msRes.data.ai_jobs.find(
-        (j) => j.status === 'RUNNING' || j.status === 'PENDING'
+        (j) => j.job_type === 'FULL_REVIEW' && (j.status === 'RUNNING' || j.status === 'PENDING')
       );
       setActiveJobId(running?.id);
       setPdfUrl(msRes.data.download_url);
@@ -583,7 +567,7 @@ export default function ReviewWorkspacePage() {
           >
             <option value="">{t('allAgents')}</option>
             {agents.map((a) => (
-              <option key={a} value={a}>{agentMeta[a] ? t(`agents.${a}`) : a}</option>
+              <option key={a} value={a}>{AGENT_LABELS[a] ? t(`agents.${AGENT_LABELS[a]}`) : a}</option>
             ))}
           </select>
           <select

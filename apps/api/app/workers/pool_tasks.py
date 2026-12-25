@@ -67,7 +67,9 @@ async def _tell(journal_id: str, job_id: str, action: str, body: dict | None) ->
 @celery_app.task(
     name="app.workers.pool_tasks.tell_arn",
     bind=True,
-    max_retries=8,
+    # 1, 2, 4... minutes, then hourly: three days in all. These calls pay a
+    # reviewer or free the journal's money, so they outlast a long outage.
+    max_retries=78,
 )
 def tell_arn(self, journal_id: str, job_id: str, action: str, body: dict | None) -> str:
     """ARN calls other modules set off (app/pool_connector/hooks.py),
@@ -77,4 +79,7 @@ def tell_arn(self, journal_id: str, job_id: str, action: str, body: dict | None)
     try:
         return asyncio.run(_tell(journal_id, job_id, action, body))
     except ArnError as exc:
+        if self.request.retries >= self.max_retries:
+            logger.error("pool: gave up on %s for job %s: %s", action, job_id, exc.code)
+            raise
         raise self.retry(exc=exc, countdown=min(3600, 60 * 2**self.request.retries))

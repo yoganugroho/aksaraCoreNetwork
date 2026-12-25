@@ -17,6 +17,8 @@ from app.main import create_app
 from app.models import ActionToken, Notification, User
 from app.workers import notification_tasks
 
+from .queued_tasks import on_queued
+
 OLD_PW = "OldPassw0rd"
 NEW_PW = "NewPassw0rd"
 
@@ -50,10 +52,10 @@ class FakeRedis:
 def queued(monkeypatch):
     """Emails queued after commit, as {to, subject, text, html} dicts."""
     calls = []
-    monkeypatch.setattr(
+    on_queued(
+        monkeypatch,
         notification_tasks.send_notification_email,
-        "apply_async",
-        lambda args=None, kwargs=None, **o: calls.append(args[1]),
+        lambda _id, email: calls.append(email),
     )
     monkeypatch.setattr(settings, "smtp_host", "smtp.example.org")
     return calls

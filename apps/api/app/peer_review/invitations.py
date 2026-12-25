@@ -19,8 +19,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings as app_settings
-from app.editorial_workflow.assignments import visible
-from app.editorial_workflow.state import is_author, is_handling_editor
+from app.core.errors import problem
+from app.editorial_workflow.actions import EDITORS, ManuscriptAction, act_on
+from app.editorial_workflow.state import is_author
 from app.events import Actor, emit
 from app.files.review_copy import is_releasable
 from app.journal_setup.service import JournalSettings, get_journal_settings
@@ -50,7 +51,6 @@ from app.services.action_tokens import (
     revoke_action_tokens,
 )
 from app.services.notification_service import notify
-from app.submissions.service import problem
 
 PURPOSE = "peer_review.invitation"
 S = AssignmentStatus
@@ -59,21 +59,9 @@ S = AssignmentStatus
 # ── Who may act on invitations ──────────────────────────────────────────────
 
 
-async def _editor_manuscript(
-    db: AsyncSession, manuscript_id: uuid.UUID, user: User
-) -> Manuscript:
-    """The handling editor or EIC of a manuscript they may see (R1, R2)."""
-    m, roles = await visible(db, manuscript_id, user, lock=True)
-    if RoleEnum.EDITOR_IN_CHIEF not in roles and not await is_handling_editor(
-        db, m, user.id
-    ):
-        raise problem(
-            403,
-            "forbidden",
-            "Forbidden",
-            "Only the handling editor or editor-in-chief can do this",
-        )
-    return m
+EDIT_ROUND = ManuscriptAction(
+    EDITORS, "Only the handling editor or editor-in-chief can do this"
+)
 
 
 async def _assignment_for_editor(
@@ -83,7 +71,8 @@ async def _assignment_for_editor(
     if a is None:
         raise problem(404, "not-found", "Not Found", "No such invitation")
     rnd = await db.get(ReviewRound, a.round_id)
-    m = await _editor_manuscript(db, rnd.manuscript_id, user)
+    m, _ = await act_on(db, rnd.manuscript_id, user, EDIT_ROUND)
+    await db.refresh(a)  # it may have changed while we waited for the lock
     return a, rnd, m
 
 
@@ -301,7 +290,7 @@ async def invite(
     message: str | None,
     confirm: bool,
 ) -> ReviewAssignment:
-    m = await _editor_manuscript(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, EDIT_ROUND)
     rnd = (
         await db.execute(
             select(ReviewRound).where(
@@ -367,7 +356,7 @@ async def list_invitations(
     db: AsyncSession, manuscript_id: uuid.UUID, number: int, user: User
 ) -> list[tuple[ReviewAssignment, int | None]]:
     """The round's assignments with the reviewer's alias number, for the editor."""
-    m = await _editor_manuscript(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, EDIT_ROUND)
     rows = await db.execute(
         select(ReviewAssignment, ReviewerAlias.number)
         .join(ReviewRound, ReviewRound.id == ReviewAssignment.round_id)

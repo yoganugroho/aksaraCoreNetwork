@@ -61,7 +61,11 @@ from app.peer_review import invitations, registry, reminders, reviews, rounds
 from app.peer_review.reminders import send_reminders
 from app.services.ai_provider_service import AIProviderService
 from app.services.storage_service import StorageService
+from app.ai_review import progress
 from app.workers import ai_tasks, file_tasks
+
+from ..recorded_answers import record
+from ..queued_tasks import on_queued
 
 NOW = datetime.now(UTC)
 DAY = timedelta(days=1)
@@ -161,12 +165,8 @@ def store(monkeypatch):
 @pytest.fixture
 def queue(monkeypatch):
     """The review-copy task is queued here and run by run_jobs()."""
-    calls: list[list] = []
-    monkeypatch.setattr(
-        file_tasks.process_review_copy,
-        "apply_async",
-        lambda args=None, **kw: calls.append(args),
-    )
+    calls: list[tuple] = []
+    on_queued(monkeypatch, file_tasks.process_review_copy, lambda *a: calls.append(a))
     return calls
 
 
@@ -175,13 +175,10 @@ def assistant(monkeypatch, tmp_path):
     """The review assistant on the fake provider; a started run is queued
     here and run by _run_assistant()."""
     monkeypatch.setattr(settings, "feature_ai_reviewer", True)
-    monkeypatch.setattr(ai_tasks, "_publish_event", lambda *a, **k: None)
+    monkeypatch.setattr(progress, "publish", lambda *a, **k: None)
     calls: list[tuple] = []
-    monkeypatch.setattr(
-        ai_tasks.run_full_review, "delay", lambda *a, **k: calls.append(a)
-    )
-    (tmp_path / "review.system").mkdir()
-    (tmp_path / "review.system" / "default.txt").write_text(ASSISTANT_ANSWER)
+    on_queued(monkeypatch, ai_tasks.run_full_review, lambda *a: calls.append(a))
+    record(tmp_path, ASSISTANT_ANSWER)
     fake = FakeProvider(tmp_path)
     with gateway.fake_provider(fake):
         yield fake, calls

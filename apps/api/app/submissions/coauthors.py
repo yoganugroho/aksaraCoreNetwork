@@ -16,6 +16,7 @@ from sqlalchemy import and_, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings as app_settings
+from app.core.errors import problem
 from app.events import Actor, emit
 from app.journal_setup.service import JournalSettings, get_journal_settings
 from app.models.action_token import ActionToken
@@ -166,7 +167,7 @@ async def _waiting_manuscript(
 ) -> Manuscript:
     m = await service.own_manuscript(db, manuscript_id, user)
     if not await is_waiting(db, m.id):
-        raise service.problem(
+        raise problem(
             409, "not-waiting", "Not Waiting", "This draft isn't waiting for co-authors"
         )
     return m
@@ -182,7 +183,7 @@ async def resend(
         or c.manuscript_id != m.id
         or c.confirmation != Confirmation.PENDING.value
     ):
-        raise service.problem(
+        raise problem(
             404, "not-found", "Not Found", "No co-author waiting with that id"
         )
     settings = await get_journal_settings(db, m.journal_id)
@@ -209,6 +210,22 @@ async def _contributor_of(
     return c, await db.get(Manuscript, c.manuscript_id)
 
 
+async def _answer(db: AsyncSession, token: str) -> tuple[Contributor, Manuscript]:
+    """Lock the manuscript, then use the link. Co-authors answering at the same
+    moment take turns, so the last one sees that everyone else has answered. In
+    the other order, an answer and a withdrawal could each wait for the other."""
+    row = await peek_action_token(db, token=token, purpose=PURPOSE)
+    c = await db.get(Contributor, row.subject_id)
+    if c is None:
+        raise TokenInvalid
+    await db.get(
+        Manuscript, c.manuscript_id, with_for_update=True, populate_existing=True
+    )
+    row = await redeem_action_token(db, token=token, purpose=PURPOSE)
+    await db.refresh(c)
+    return await _contributor_of(db, row)
+
+
 async def peek(db: AsyncSession, token: str) -> dict:
     """What the co-author sees before answering: title, journal, submitter."""
     row = await peek_action_token(db, token=token, purpose=PURPOSE)
@@ -225,8 +242,7 @@ async def peek(db: AsyncSession, token: str) -> dict:
 
 async def confirm(db: AsyncSession, token: str, signed_in: User | None) -> bool:
     """Returns whether this confirmation finished the submission."""
-    row = await redeem_action_token(db, token=token, purpose=PURPOSE)
-    c, m = await _contributor_of(db, row)
+    c, m = await _answer(db, token)
     c.confirmation = Confirmation.CONFIRMED.value
     if signed_in is not None and signed_in.is_verified:
         c.user_id = signed_in.id  # the link reached them, and they are signed in
@@ -256,8 +272,7 @@ async def confirm(db: AsyncSession, token: str, signed_in: User | None) -> bool:
 
 
 async def decline(db: AsyncSession, token: str, reason: str | None) -> None:
-    row = await redeem_action_token(db, token=token, purpose=PURPOSE)
-    c, m = await _contributor_of(db, row)
+    c, m = await _answer(db, token)
     c.confirmation = Confirmation.DECLINED.value
     await end_wait(db, m)
     emit(

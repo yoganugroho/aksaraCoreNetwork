@@ -23,12 +23,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.errors import problem
 from app.indexing.deposit_events import CROSSREF, latest_attempt, queue_after_commit
 from app.models.deposit_attempt import DepositAttempt
 from app.models.journal_indexing_settings import JournalIndexingSettings
 from app.models.ojs_import import ImportItem, ImportRun
 from app.models.publishing import Article
-from app.submissions.service import problem
 
 IN_FLIGHT = ("PENDING", "SUBMITTED")
 

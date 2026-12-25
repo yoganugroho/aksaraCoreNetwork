@@ -25,12 +25,13 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
 from app.models.ojs_import import ImportItem, ImportRun
 from app.models.user import User
 from app.ojs_import.mapping import MappedArticle
 from app.ojs_import.parser import Notice
+from app.ojs_import.runs import queue_dry_run
 from app.schemas.ojs_import import FillsIn
-from app.submissions.service import problem
 
 
 def _stamp(entry: dict[str, Any], old: list[dict[str, Any]], who: str, now: str):
@@ -161,8 +162,8 @@ async def save(
     user: User,
     body: FillsIn,
 ) -> ImportRun:
-    """Stores the fills of a READY run and puts it back to PARSING for the
-    dry run to run again (the caller queues it). Commits."""
+    """Stores the fills of a READY run, puts it back to PARSING and queues the
+    dry run to run again. Commits."""
     run = await db.scalar(
         select(ImportRun).where(ImportRun.id == run_id).with_for_update()
     )
@@ -189,6 +190,7 @@ async def save(
         )
     run.fills = stamped(body, run.fills or {}, user)
     run.status = "PARSING"
+    queue_dry_run(db, run.id)
     await db.commit()
     await db.refresh(run)
     return run

@@ -16,14 +16,14 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.services.review_agents.evidence_validator import (
+from app.ai_gateway.keys import Key
+from app.ai_gateway.prompts import Prompt, get_prompt
+from app.ai_review.ask import ask
+from app.ai_review.evidence_validator import (
     EvidenceValidationReport,
     validate_agent_evidence,
 )
-from app.services.review_agents.prompt_injection_guard import (
-    sanitize_section_text,
-    sanitize_user_comment,
-)
+from app.ai_review.prompt_injection_guard import sanitize_section_text
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +57,6 @@ class AgentResult:
     score_label: str | None = None  # e.g. "Methodology Score"
     raw_output: dict[str, Any] = field(default_factory=dict)
     validation_report: EvidenceValidationReport | None = None
-    hitl_pending: bool = False  # True if awaiting human review
     error: str | None = None
 
 
@@ -71,22 +70,13 @@ class BaseReviewAgent(ABC):
     Abstract base class for all ReviewerIntel review agents.
 
     Subclasses must implement:
-        - system_prompt: str property
-        - output_schema: dict property (JSON schema for expected output)
-        - parse_output(raw: dict) -> AgentResult
+        - name, role: str properties; `review.<name>` is the prompt template
+        - _build_user_prompt(...) -> str
+        - _parse_response(raw: dict) -> AgentResult
     """
 
-    def __init__(
-        self,
-        provider: str,
-        model: str,
-        api_key: str,
-        base_url: str | None = None,
-    ) -> None:
-        self.provider = provider
-        self.model = model
-        self.api_key = api_key
-        self.base_url = base_url
+    def __init__(self, key: Key) -> None:
+        self.key = key
 
     # ---- Abstract interface ------------------------------------------------
 
@@ -100,17 +90,11 @@ class BaseReviewAgent(ABC):
     def role(self) -> str:
         """Human-readable role description."""
 
-    @property
-    @abstractmethod
-    def system_prompt(self) -> str:
-        """System prompt that defines this agent's persona and task."""
-
     @abstractmethod
     def _build_user_prompt(
         self,
         sections: dict[str, str],
         rag_context: str | None,
-        hitl_instruction: str | None,
     ) -> str:
         """Build the user-turn prompt for this agent."""
 
@@ -120,17 +104,14 @@ class BaseReviewAgent(ABC):
 
     # ---- Concrete helpers --------------------------------------------------
 
+    @property
+    def template(self) -> Prompt:
+        """The released prompt that defines this agent's persona and task."""
+        return get_prompt(f"review.{self.name}")
+
     def _call_llm(self, user_prompt: str) -> dict[str, Any]:
         """Call the configured AI provider and return parsed JSON dict."""
-        from app.workers.ai_tasks import _get_ai_response  # noqa: PLC0415
-
-        response_text, _, _ = _get_ai_response(
-            prompt=user_prompt,
-            provider=self.provider,
-            model=self.model,
-            api_key=self.api_key,
-            base_url=self.base_url,
-        )
+        response_text = ask(self.key, self.template, user_prompt).text
 
         try:
             return json.loads(response_text)
@@ -159,7 +140,6 @@ class BaseReviewAgent(ABC):
         self,
         sections: dict[str, str],
         rag_context: str | None = None,
-        hitl_instruction: str | None = None,
         full_text: str | None = None,
         validate_evidence: bool = True,
     ) -> AgentResult:
@@ -169,7 +149,6 @@ class BaseReviewAgent(ABC):
         Args:
             sections: Manuscript sections dict (title, abstract, methodology, …).
             rag_context: Retrieved KB passages (already formatted).
-            hitl_instruction: Human reviewer note to inject into prompt.
             full_text: Full manuscript text for evidence validation.
             validate_evidence: Whether to run citation grounding validation.
 
@@ -180,12 +159,9 @@ class BaseReviewAgent(ABC):
 
         # Sanitize inputs
         safe_sections = self._sanitize_sections(sections)
-        safe_hitl = (
-            sanitize_user_comment(hitl_instruction) if hitl_instruction else None
-        )
 
         try:
-            user_prompt = self._build_user_prompt(safe_sections, rag_context, safe_hitl)
+            user_prompt = self._build_user_prompt(safe_sections, rag_context)
             raw = self._call_llm(user_prompt)
             result = self._parse_response(raw)
         except Exception as exc:

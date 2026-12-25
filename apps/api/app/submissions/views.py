@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.core.dependencies import JournalAccess
+from app.core.errors import problem
 from app.files.access import ViewerRole, allowed_role, staff_visibility
 from app.files.identity_scan import Identity
 from app.files.service import FileService
@@ -341,7 +342,7 @@ async def author_detail(
         )
     ).scalar_one_or_none()
     if m is None:
-        raise service.problem(404, "not-found", "Not Found", "No such manuscript")
+        raise problem(404, "not-found", "Not Found", "No such manuscript")
     return await _detail(db, m, user, ViewerRole.AUTHOR)
 
 
@@ -356,7 +357,7 @@ async def staff_detail(
         )
     ).scalar_one_or_none()
     if m is None:
-        raise service.problem(404, "not-found", "Not Found", "No such manuscript")
+        raise problem(404, "not-found", "Not Found", "No such manuscript")
     return await _detail(db, m, access.user, ViewerRole.STAFF)
 
 

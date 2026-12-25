@@ -22,6 +22,7 @@ from tests.fixtures.ojs.build import write
 
 from . import test_crossref_task as _x11
 from . import test_ojs_import_run as _oi6
+from .queued_tasks import on_queued
 
 world, client, ready, stored = _oi6.world, _oi6.client, _oi6.ready, _oi6.stored
 
@@ -29,8 +30,8 @@ world, client, ready, stored = _oi6.world, _oi6.client, _oi6.ready, _oi6.stored
 @pytest.fixture
 def sent(monkeypatch):
     queued = []
-    monkeypatch.setattr(
-        indexing_tasks.crossref_deposit, "delay", lambda *a: queued.append(a)
+    on_queued(
+        monkeypatch, indexing_tasks.crossref_deposit, lambda *a: queued.append(a)
     )
     monkeypatch.setattr(settings, "feature_doi_registration", True)
     monkeypatch.setattr(settings, "feature_ojs_importer", True)

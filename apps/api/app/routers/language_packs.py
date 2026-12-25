@@ -19,12 +19,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import require_platform_role
+from app.core.errors import problem
 from app.i18n import service
 from app.i18n.packs import PackError
 from app.models.journal_membership import RoleEnum
 from app.models.language_pack import LanguagePack
 from app.models.user import User
-from app.submissions.service import problem
 
 admin_router = APIRouter(prefix="/admin/language-packs", tags=["admin"])
 public_router = APIRouter(prefix="/i18n/packs", tags=["i18n"])

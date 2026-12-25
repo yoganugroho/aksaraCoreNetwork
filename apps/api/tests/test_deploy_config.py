@@ -237,6 +237,12 @@ def test_prod_has_a_worker_on_all_queues(prod):
     assert "container_name" not in worker
 
 
+def test_a_deploy_lets_the_worker_finish_its_job(prod):
+    """Docker kills a container 10 seconds after asking it to stop. A killed
+    worker's jobs, retries it holds included, start again hours later."""
+    assert prod["worker"]["stop_grace_period"] == "10m"
+
+
 def test_every_task_goes_to_a_queue_the_worker_reads():
     """A task module without a route falls to Celery's default queue, which
     no worker listens on, so its tasks would wait forever."""

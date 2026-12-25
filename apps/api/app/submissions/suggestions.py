@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.ai_gateway import gateway
 from app.ai_gateway.ledger import record_disposition
+from app.core.errors import problem
 from app.events import Actor, emit
 from app.files.types import PDF
 from app.models.ai_job import AIJob, AIJobStatus, AIJobType
@@ -27,6 +28,7 @@ from app.models.domain_event import ActorType
 from app.models.file import FileComponent, FileStage
 from app.models.manuscript_text import ManuscriptText
 from app.models.user import User
+from app.services.task_queue import enqueue
 from app.submissions import service
 from app.submissions import validators as v
 from app.submissions.catalog import KEYWORDS_MAX, REFERENCE_MAX, REFERENCES_MAX
@@ -126,7 +128,7 @@ async def start_extraction(
         if f.stage == FileStage.SUBMISSION and f.component == FileComponent.MANUSCRIPT
     ]
     if not files:
-        raise service.problem(
+        raise problem(
             422,
             "no-manuscript-file",
             "No Manuscript File",
@@ -152,21 +154,24 @@ async def start_extraction(
         status=AIJobStatus.PENDING,
     )
     db.add(job)
-    await db.commit()
-    await db.refresh(job)
+    await db.flush()  # its id
 
     from app.workers.ai_tasks import extract_metadata
 
-    extract_metadata.delay(
+    enqueue(
+        db,
+        extract_metadata,
         str(job.id),
         str(m.id),
         source.storage_key,
         None,
         None,
         str(user.id),
-        input_file_id=str(source.id),
-        version_id=str(version.id),
+        str(source.id),
+        str(version.id),
     )
+    await db.commit()
+    await db.refresh(job)
     return job
 
 
@@ -199,7 +204,7 @@ async def latest_suggestion(
     version = await service.current_version(db, m)
     run = await _latest_run(db, m.id, version.id)
     if run is None:
-        raise service.problem(
+        raise problem(
             404, "not-found", "Not Found", "No suggestions for this version yet"
         )
     return run, parse_suggestions(run.output)
@@ -226,7 +231,8 @@ async def review(
 ) -> Disposition:
     """
     Apply what the author accepted or edited, record the run's disposition and
-    an event. Fields left out count as discarded.
+    an event. Fields left out count as discarded. All in one transaction: if a
+    part is refused, none of it is saved.
     """
     m, version, settings = await service.editable(db, manuscript_id, user)
     run = await db.get(AIRun, run_id)
@@ -237,9 +243,9 @@ async def review(
         or run.assistant != ASSISTANT
         or run.status != AIRunStatus.SUCCEEDED
     ):
-        raise service.problem(404, "not-found", "Not Found", "No such suggestion")
+        raise problem(404, "not-found", "Not Found", "No such suggestion")
     if run.disposition != Disposition.PENDING:
-        raise service.problem(
+        raise problem(
             409,
             "already-reviewed",
             "Already Reviewed",
@@ -272,7 +278,9 @@ async def review(
             "abstract": row.abstract if row else None,
             "keywords": row.keywords if row else None,
         }
-        await service.put_text(db, m.id, user, language, **{**current, **text_updates})
+        await service.write_text(
+            db, m, settings, language, **{**current, **text_updates}
+        )
 
     # Contributors → appended after the ones already entered
     picked = []
@@ -324,7 +332,7 @@ async def review(
                     ],
                 }
             )
-        await service.put_contributors(db, m.id, user, rows)
+        await service.write_contributors(db, m, version, user, rows)
 
     # References → appended
     reference_choices = choices.get("references") or []
@@ -336,9 +344,7 @@ async def review(
         if action != "discard":
             new_refs.append(value)
     if new_refs:
-        await service.put_references(
-            db, m.id, user, [*(m.reference_list or []), *new_refs]
-        )
+        service.write_references(m, [*(m.reference_list or []), *new_refs])
 
     if actions and all(a == "accept" for a in actions):
         disposition = Disposition.KEPT

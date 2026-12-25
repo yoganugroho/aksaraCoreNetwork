@@ -62,17 +62,6 @@ class ManuscriptRepository:
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
-    async def update_status(
-        self, manuscript_id: uuid.UUID, status: ManuscriptStatus
-    ) -> Manuscript | None:
-        manuscript = await self.get_by_id(manuscript_id)
-        if manuscript is None:
-            return None
-        manuscript.status = status
-        await self.db.commit()
-        await self.db.refresh(manuscript)
-        return manuscript
-
     # -----------------------------------------------------------------------
     # AI Jobs
     # -----------------------------------------------------------------------
@@ -84,6 +73,7 @@ class ManuscriptRepository:
         provider: str | None = None,
         model: str | None = None,
     ) -> AIJob:
+        """In the caller's transaction, with the task it queues."""
         job = AIJob(
             manuscript_id=manuscript_id,
             job_type=job_type,
@@ -92,8 +82,7 @@ class ManuscriptRepository:
             model=model,
         )
         self.db.add(job)
-        await self.db.commit()
-        await self.db.refresh(job)
+        await self.db.flush()
         return job
 
     async def get_ai_job(self, job_id: uuid.UUID) -> AIJob | None:

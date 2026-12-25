@@ -346,11 +346,6 @@ async def test_attachments_are_added_to_a_submitted_version(
 ):
     """Reviewers and editors attach files to the version they review or
     decide on, which is submitted by then. Once added they stay."""
-    from app.workers import file_tasks
-
-    monkeypatch.setattr(
-        file_tasks.process_review_copy, "apply_async", lambda *a, **k: None
-    )
     owner = await _user(db_session)
     m, v = await _manuscript(db_session, owner)
     service = FileService(db_session)

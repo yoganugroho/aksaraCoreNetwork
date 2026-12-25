@@ -14,8 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.ai_gateway.prompts import get_prompt
-from app.services.review_agents.base import AgentResult, BaseReviewAgent, ReviewComment
+from app.ai_review.base import AgentResult, BaseReviewAgent, ReviewComment
 
 # ---------------------------------------------------------------------------
 # Helper: parse comment list from a raw JSON list
@@ -69,22 +68,14 @@ class ScopeAgent(BaseReviewAgent):
     def role(self) -> str:
         return "Scope & Novelty Reviewer"
 
-    @property
-    def system_prompt(self) -> str:
-        return get_prompt("review.scope_agent").text
-
     def _build_user_prompt(
         self,
         sections: dict[str, str],
         rag_context: str | None,
-        hitl_instruction: str | None,
     ) -> str:
         kb_block = f"\n## Knowledge Base Context\n{rag_context}" if rag_context else ""
-        hitl_block = (
-            f"\n## Human Reviewer Note\n{hitl_instruction}" if hitl_instruction else ""
-        )
         return f"""Evaluate the scope and novelty of this manuscript.
-{kb_block}{hitl_block}
+{kb_block}
 
 ## Title
 {sections.get('title', 'Unknown')}
@@ -138,22 +129,14 @@ class MethodologyAgent(BaseReviewAgent):
     def role(self) -> str:
         return "Methodology & Rigor Reviewer"
 
-    @property
-    def system_prompt(self) -> str:
-        return get_prompt("review.methodology_agent").text
-
     def _build_user_prompt(
         self,
         sections: dict[str, str],
         rag_context: str | None,
-        hitl_instruction: str | None,
     ) -> str:
         kb_block = f"\n## Knowledge Base Context\n{rag_context}" if rag_context else ""
-        hitl_block = (
-            f"\n## Human Reviewer Note\n{hitl_instruction}" if hitl_instruction else ""
-        )
         return f"""Evaluate the methodology and rigor of this manuscript.
-{kb_block}{hitl_block}
+{kb_block}
 
 ## Methodology Section
 {sections.get('methodology', 'Not provided')[:6000]}
@@ -206,21 +189,13 @@ class WritingAgent(BaseReviewAgent):
     def role(self) -> str:
         return "Writing Quality Reviewer"
 
-    @property
-    def system_prompt(self) -> str:
-        return get_prompt("review.writing_agent").text
-
     def _build_user_prompt(
         self,
         sections: dict[str, str],
         rag_context: str | None,
-        hitl_instruction: str | None,
     ) -> str:
-        hitl_block = (
-            f"\n## Human Reviewer Note\n{hitl_instruction}" if hitl_instruction else ""
-        )
         return f"""Evaluate the writing quality of this manuscript.
-{hitl_block}
+
 
 ## Abstract
 {sections.get('abstract', 'Not provided')[:2000]}
@@ -277,21 +252,13 @@ class ComplianceAgent(BaseReviewAgent):
     def role(self) -> str:
         return "Ethics & Compliance Reviewer"
 
-    @property
-    def system_prompt(self) -> str:
-        return get_prompt("review.compliance_agent").text
-
     def _build_user_prompt(
         self,
         sections: dict[str, str],
         rag_context: str | None,
-        hitl_instruction: str | None,
     ) -> str:
-        hitl_block = (
-            f"\n## Human Reviewer Note\n{hitl_instruction}" if hitl_instruction else ""
-        )
         return f"""Check compliance and ethics of this manuscript.
-{hitl_block}
+
 
 ## Full Text (excerpt)
 {sections.get('full_text', '')[:8000]}
@@ -354,26 +321,18 @@ class DomainExpertAgent(BaseReviewAgent):
     def role(self) -> str:
         return "Domain Expert Reviewer"
 
-    @property
-    def system_prompt(self) -> str:
-        return get_prompt("review.domain_expert_agent").text
-
     def _build_user_prompt(
         self,
         sections: dict[str, str],
         rag_context: str | None,
-        hitl_instruction: str | None,
     ) -> str:
         kb_block = (
             f"\n## Domain Framework & Knowledge Base\n{rag_context}"
             if rag_context
             else "\n## Note\nNo domain framework provided — apply general field standards."
         )
-        hitl_block = (
-            f"\n## Human Reviewer Note\n{hitl_instruction}" if hitl_instruction else ""
-        )
         return f"""Apply domain-specific criteria to evaluate this manuscript.
-{kb_block}{hitl_block}
+{kb_block}
 
 ## Title
 {sections.get('title', 'Unknown')}
@@ -433,23 +392,15 @@ class MetaReviewerAgent(BaseReviewAgent):
     def role(self) -> str:
         return "Meta-Reviewer (Editorial Decision)"
 
-    @property
-    def system_prompt(self) -> str:
-        return get_prompt("review.meta_reviewer_agent").text
-
     def _build_user_prompt(
         self,
         sections: dict[str, str],
         rag_context: str | None,
-        hitl_instruction: str | None,
     ) -> str:
         # For meta-reviewer, rag_context contains the agent summaries
         agent_summaries = rag_context or "No agent summaries available."
-        hitl_block = (
-            f"\n## Human Editor Note\n{hitl_instruction}" if hitl_instruction else ""
-        )
         return f"""Synthesize the following reviewer assessments and make the final editorial decision.
-{hitl_block}
+
 
 ## Individual Reviewer Assessments
 {agent_summaries}

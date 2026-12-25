@@ -25,6 +25,7 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
+from app.core.errors import problem
 from app.core.security import hash_password
 from app.models.ai_provider_config import AIProviderConfig
 from app.models.ai_run import AIRun, Audience
@@ -40,7 +41,6 @@ from app.models.reviewer_knowledge_base import ReviewerKnowledgeBase
 from app.models.reviewer_memory import ReviewerMemory
 from app.models.user import User
 from app.repositories.membership_repository import MembershipRepository
-from app.submissions.service import problem
 
 DELETED_NAME = "Deleted user"
 

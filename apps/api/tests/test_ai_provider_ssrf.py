@@ -10,12 +10,15 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
+from app.ai_gateway.keys import Key
+from app.ai_gateway.prompts import get_prompt
+from app.ai_review.ask import ask
 from app.core import url_safety
 from app.core.config import settings
 from app.core.url_safety import UnsafeURLError, check_base_url
+from app.models.ai_run import KeySource
 from app.schemas.ai_provider import AIProviderConfigCreate
 from app.services import ai_provider_service
-from app.workers import ai_tasks
 
 
 @pytest.fixture(autouse=True)
@@ -209,14 +212,19 @@ def gateway_ctx(monkeypatch):
         yield rows
 
 
+PROMPT = get_prompt("metadata.system", 1)
+
+
+def _key(provider, model, base_url):
+    return Key(provider, model, "k", base_url, KeySource.USER)
+
+
 def test_worker_refuses_internal_ollama_url(monkeypatch, dns, local_llm, gateway_ctx):
     dns["internal.example"] = ["10.0.0.5"]
     posted = []
     monkeypatch.setattr(httpx, "post", lambda url, **kw: posted.append(url))
     with pytest.raises(UnsafeURLError):
-        ai_tasks._get_ai_response(
-            "p", "ollama", "llama3", "k", base_url="https://internal.example"
-        )
+        ask(_key("ollama", "llama3", "https://internal.example"), PROMPT, "p")
     assert posted == []
     assert [r["reason"] for r in gateway_ctx] == ["UnsafeURLError"]
 
@@ -233,7 +241,5 @@ def test_worker_ignores_stored_openai_base_url(monkeypatch, gateway_ctx):
 
     monkeypatch.setattr(openai, "OpenAI", FakeOpenAI)
     with pytest.raises(RuntimeError, match="stop"):
-        ai_tasks._get_ai_response(
-            "p", "openai", "gpt-4o", "k", base_url="http://169.254.169.254"
-        )
+        ask(_key("openai", "gpt-4o", "http://169.254.169.254"), PROMPT, "p")
     assert seen["base_url"] is None

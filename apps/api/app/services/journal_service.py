@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
 from app.events import Actor, emit
 from app.events.journal_access import MEMBERSHIP_ADDED
 from app.journal_setup.service import has_public_content, update_settings
@@ -13,7 +14,6 @@ from app.models.user import User
 from app.repositories.journal_repository import JournalRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.journal import JournalCreate, JournalUpdate
-from app.submissions.service import problem
 
 
 class JournalService:

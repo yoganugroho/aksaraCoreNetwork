@@ -17,6 +17,8 @@ from app.models.journal_membership import JournalMembership, RoleEnum
 from app.models.user import User
 from app.workers import indexing_tasks
 
+from .queued_tasks import on_queued
+
 WHEN = datetime(2024, 5, 1, tzinfo=UTC)
 
 
@@ -86,7 +88,7 @@ def sent(monkeypatch):
     queued = []
     for name in ("crossref_deposit", "doaj_push"):
         task = getattr(indexing_tasks, name)
-        monkeypatch.setattr(task, "delay", lambda *a, n=name: queued.append((n, *a)))
+        on_queued(monkeypatch, task, lambda *a, n=name: queued.append((n, *a)))
     return queued
 
 

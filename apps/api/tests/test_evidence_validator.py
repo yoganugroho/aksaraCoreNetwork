@@ -1,5 +1,5 @@
 """
-Unit tests for app.services.review_agents.evidence_validator
+Unit tests for app.ai_review.evidence_validator
 
 Covers:
 - _normalize
@@ -14,7 +14,7 @@ from __future__ import annotations
 import pytest
 
 # Patch env before app imports (conftest.py already does the heavy env setup)
-from app.services.review_agents.evidence_validator import (
+from app.ai_review.evidence_validator import (
     CitationValidationResult,
     EvidenceValidationReport,
     _find_in_corpus,

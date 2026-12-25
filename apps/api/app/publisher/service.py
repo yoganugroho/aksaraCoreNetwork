@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
+from app.core.errors import problem
 from app.journal_setup.branding import check_accent, process_image
 from app.journal_setup.site import asset_path
 from app.models.journal import Journal
@@ -25,22 +26,13 @@ from app.models.publisher import HomePage, PublisherProfile
 from app.schemas.journal_site import PublicImage
 from app.schemas.publisher import PortalJournal, PublicPublisher, PublisherRead
 from app.services.storage_service import StorageService
-from app.submissions.service import problem
 
 _EMAIL = TypeAdapter(EmailStr)
 
 
 def _invalid(code: int, title: str, errors: dict[str, str]) -> HTTPException:
-    return HTTPException(
-        status_code=code,
-        detail={
-            "type": "https://aksara.science/errors/validation",
-            "title": title,
-            "status": code,
-            "detail": next(iter(errors.values())),
-            "errors": [{"field": f, "message": m} for f, m in sorted(errors.items())],
-        },
-    )
+    detail = next(iter(errors.values()))
+    return problem(code, "validation", title, detail, dict(sorted(errors.items())))
 
 
 # ── Field checks: each returns the value to store, None to clear ──────────

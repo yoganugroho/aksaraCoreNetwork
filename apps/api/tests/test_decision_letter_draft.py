@@ -297,3 +297,25 @@ async def test_no_ai_draft_records_nothing_at_send(world, client, db_session):
     d = await _row(db_session, draft["id"])
     await ld.record_at_send(db_session, d, world.editor)
     assert await _runs(db_session) == []
+
+
+# ── Two runs at once ────────────────────────────────────────────────────────
+
+
+async def test_the_letter_is_linked_to_its_own_run(
+    world, client, db_session, ai, fake, monkeypatch
+):
+    """The same person's second run finishes before the first is looked up."""
+    call = ld._call
+
+    def then_another(fields, prompt):
+        answer = call(fields, prompt)
+        call(fields, prompt)
+        return answer
+
+    monkeypatch.setattr(ld, "_call", then_another)
+    draft = await _draft(client, world)
+    r = await client.post(_url(world, f"/{draft['id']}/ai-draft"))
+    assert r.status_code == 200, r.text
+    own, _ = await _runs(db_session)
+    assert (await _row(db_session, draft["id"])).ai_run_id == own.id

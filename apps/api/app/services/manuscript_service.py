@@ -7,11 +7,19 @@ from __future__ import annotations
 
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+from starlette.concurrency import run_in_threadpool
 
+from app.ai_gateway import gateway
+from app.ai_review.jobs import owner_gateway_fields
+from app.ai_review.reviews import start_review
+from app.core.errors import problem
 from app.files import types as file_types
 from app.files.service import FileService, check_upload
 from app.models.ai_job import AIJobType
+from app.models.domain_framework import DomainFramework
 from app.models.file import FileComponent, FileStage
 from app.models.manuscript import Manuscript, ManuscriptStatus
 from app.repositories.manuscript_repository import ManuscriptRepository
@@ -22,7 +30,7 @@ from app.schemas.manuscript import (
     StartReviewRequest,
 )
 from app.services.storage_service import StorageService
-from app.submissions.service import problem
+from app.services.task_queue import enqueue
 
 
 class ManuscriptService:
@@ -139,6 +147,8 @@ class ManuscriptService:
                 f"Manuscript {manuscript_id} not found.",
             )
 
+        # Locked until the job is saved, so two clicks can't start two reviews
+        await self.db.refresh(manuscript, with_for_update=True)
         if manuscript.status == ManuscriptStatus.PROCESSING:
             raise problem(
                 409,
@@ -146,8 +156,6 @@ class ManuscriptService:
                 "Review Already Running",
                 "An AI review is already in progress for this manuscript.",
             )
-
-        await _check_ai_policy(manuscript, "PERSONAL_REVIEW", "REVIEW_ASSISTANT")
 
         # Inject journal specs if requested
         guideline_text = request.guideline_text or ""
@@ -167,28 +175,25 @@ class ManuscriptService:
 
                 guideline_text += journal_context
 
-        # Create AI job record
-        job = await self.repo.create_ai_job(
-            manuscript_id=manuscript_id,
-            job_type=AIJobType.FULL_REVIEW,
+        framework_text = None
+        if request.framework_id is not None:
+            if manuscript.journal_id is not None:
+                raise problem(
+                    422,
+                    "validation",
+                    "Personal Reviews Only",
+                    "A domain framework can only be used on your own manuscripts",
+                )
+            framework_text = await self._framework_text(owner_id, request.framework_id)
+
+        job = await start_review(
+            self.db,
+            manuscript,
+            manuscript.file_path,
             provider=request.provider,
             model=request.model,
-        )
-
-        # Update manuscript status
-        await self.repo.update_status(manuscript_id, ManuscriptStatus.PROCESSING)
-
-        # Dispatch Celery task (fire-and-forget)
-        from app.workers.ai_tasks import run_full_review
-
-        run_full_review.delay(
-            str(job.id),
-            str(manuscript_id),
-            manuscript.file_path,
-            request.provider,
-            request.model,
-            guideline_text,
-            str(owner_id),
+            guideline_text=guideline_text,
+            framework_text=framework_text,
         )
 
         return {
@@ -197,6 +202,32 @@ class ManuscriptService:
             "status": "queued",
             "message": "AI review queued. Poll GET /manuscripts/{id} to check status.",
         }
+
+    async def _framework_text(
+        self, owner_id: uuid.UUID, framework_id: uuid.UUID
+    ) -> str:
+        """The user's framework and its criteria, for the Domain Expert."""
+        framework = await self.db.scalar(
+            select(DomainFramework)
+            .options(selectinload(DomainFramework.criteria))
+            .where(
+                DomainFramework.id == framework_id,
+                DomainFramework.created_by == owner_id,
+            )
+        )
+        if framework is None:
+            raise problem(
+                404, "not-found", "Framework Not Found", "No such domain framework"
+            )
+        name = framework.name
+        if framework.reference_standard:
+            name += f" ({framework.reference_standard})"
+        criteria = [
+            f"- [{c.severity}] {c.label}"
+            + (f": {c.description}" if c.description else "")
+            for c in framework.criteria
+        ]
+        return "\n".join(filter(None, [name, framework.description, *criteria]))
 
     # -----------------------------------------------------------------------
     # Metadata Extraction
@@ -216,7 +247,15 @@ class ManuscriptService:
                 detail="Manuscript not found.",
             )
 
-        await _check_ai_policy(manuscript, "METADATA_EXTRACTION", "METADATA_EXTRACTION")
+        # Refuse before queueing (SPEC-ai-gateway R2); the task checks again
+        fields = owner_gateway_fields(
+            manuscript.owner_id,
+            manuscript.id,
+            manuscript.journal_id,
+            personal="METADATA_EXTRACTION",
+            journal="METADATA_EXTRACTION",
+        )
+        await run_in_threadpool(lambda: gateway.check(**fields))
 
         job = await self.repo.create_ai_job(
             manuscript_id=manuscript_id,
@@ -227,7 +266,9 @@ class ManuscriptService:
 
         from app.workers.ai_tasks import extract_metadata
 
-        extract_metadata.delay(
+        enqueue(
+            self.db,
+            extract_metadata,
             str(job.id),
             str(manuscript_id),
             manuscript.file_path,
@@ -235,6 +276,7 @@ class ManuscriptService:
             None,
             str(owner_id),
         )
+        await self.db.commit()
 
         return {
             "job_id": str(job.id),
@@ -270,16 +312,3 @@ class ManuscriptService:
         await self.db.refresh(manuscript)
 
         return ManuscriptRead.model_validate(manuscript)
-
-
-async def _check_ai_policy(manuscript, personal: str, journal: str) -> None:
-    """Refuse before queueing (SPEC-ai-gateway R2); the task checks again."""
-    from starlette.concurrency import run_in_threadpool
-
-    from app.ai_gateway import gateway
-    from app.workers.ai_tasks import owner_gateway_fields
-
-    fields = owner_gateway_fields(
-        manuscript.owner_id, manuscript.id, manuscript.journal_id, personal, journal
-    )
-    await run_in_threadpool(lambda: gateway.check(**fields))

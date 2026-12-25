@@ -22,8 +22,8 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.editorial_workflow.assignments import visible
-from app.editorial_workflow.state import is_handling_editor
+from app.core.errors import problem
+from app.editorial_workflow.actions import act_on, visible
 from app.events import Actor, emit
 from app.files.review_copy import is_releasable
 from app.models.contributor import Contributor
@@ -35,26 +35,17 @@ from app.models.pool import PoolJob, PoolJobStatus
 from app.models.review_round import ReviewRound
 from app.models.reviewer_suggestion import ReviewerSuggestion
 from app.models.user import User
+from app.peer_review.invitations import EDIT_ROUND
 from app.pool_connector.client import ArnClient, ArnError
 from app.pool_connector.events import JOB_POSTED
 from app.pool_connector.schemas_listing import Listing
-from app.submissions.service import problem
 
 
 async def editor_round(
     db: AsyncSession, manuscript_id: uuid.UUID, number: int, user: User
 ) -> tuple[Manuscript, ReviewRound]:
     """The handling editor's or EIC's open round (R2)."""
-    m, roles = await visible(db, manuscript_id, user, lock=True)
-    if RoleEnum.EDITOR_IN_CHIEF not in roles and not await is_handling_editor(
-        db, m, user.id
-    ):
-        raise problem(
-            403,
-            "forbidden",
-            "Forbidden",
-            "Only the handling editor or editor-in-chief can do this",
-        )
+    m, _ = await act_on(db, manuscript_id, user, EDIT_ROUND)
     rnd = (
         await db.execute(
             select(ReviewRound).where(

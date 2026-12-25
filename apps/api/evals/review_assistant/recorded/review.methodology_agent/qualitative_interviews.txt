@@ -1,0 +1,32 @@
+{
+  "summary": "A clearly reported qualitative study with appropriate sampling, double coding and ethics approval.",
+  "score": 7,
+  "comments": [
+    {
+      "type": "strength",
+      "content": "The analysis is rigorous: transcripts were \"analysed thematically by two researchers who coded independently\".",
+      "evidence_quote": "analysed thematically by two researchers who coded independently and resolved differences by discussion"
+    },
+    {
+      "type": "minor",
+      "content": "Discuss the survivorship limitation further; the authors note the \"sample was limited to workers who were still in post\".",
+      "evidence_quote": "Our sample was limited to workers who were still in post"
+    },
+    {
+      "type": "minor",
+      "content": "Add illustrative quotations for the theme where \"Several workers walked more than two hours to reach a single household.\"",
+      "evidence_quote": "Several workers walked more than two hours to reach a single household."
+    }
+  ],
+  "recommendation": "minor_revision",
+  "recommendation_justification": "Well conducted; small additions would help readers.",
+  "required_revisions": [
+    "Add participant quotations for each theme."
+  ],
+  "major_concerns": [],
+  "scores": {
+    "overall": 7,
+    "methodology": 7,
+    "novelty": 6
+  }
+}

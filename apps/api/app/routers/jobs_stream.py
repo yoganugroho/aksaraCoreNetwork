@@ -19,6 +19,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -30,67 +31,56 @@ SSE_KEEPALIVE_INTERVAL = 15  # seconds between keepalive pings
 SSE_MAX_DURATION = 600  # max 10 minutes per connection
 
 
-async def _sse_event_generator(job_id: str, owner_id: str):
+async def _sse_event_generator(job_id: str, owner_id: uuid.UUID, db: AsyncSession):
     """
     Subscribe to Redis pub/sub channel for the given job and yield SSE events.
     Automatically closes after review_complete/review_failed or timeout.
     """
     import redis.asyncio as aioredis
 
-    # First check job ownership via a quick DB query
-    # (we do this sync-style to avoid passing db session into generator)
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import sessionmaker
-
     from app.core.config import settings
-    from app.core.config import settings as cfg
     from app.models.ai_job import AIJob, AIJobStatus
+    from app.models.manuscript import Manuscript
 
-    engine = create_engine(cfg.database_url_sync)
-    Session = sessionmaker(bind=engine)
-    db = Session()
+    redis = aioredis.from_url(settings.redis_url, decode_responses=True)
+    pubsub = redis.pubsub()
+    channel = f"reviewerintel:job:{job_id}"
+
+    elapsed = 0
     try:
-        job_uuid = uuid.UUID(job_id)
-        owner_uuid = uuid.UUID(owner_id)
-        job = db.get(AIJob, job_uuid)
-        if job is None:
+        # Subscribe, then read the job: a review that ends in between is
+        # either in its status or in the channel.
+        await pubsub.subscribe(channel)
+        found = (
+            await db.execute(
+                select(AIJob, Manuscript.owner_id)
+                .join(Manuscript, Manuscript.id == AIJob.manuscript_id)
+                .where(AIJob.id == uuid.UUID(job_id))
+                .execution_options(populate_existing=True)
+            )
+        ).one_or_none()
+        await db.close()  # not held for the whole stream
+        if found is None:
             yield f"event: error\ndata: {json.dumps({'error': 'Job not found'})}\n\n"
             return
-        if job.assignment_id is not None or (
-            job.manuscript and job.manuscript.owner_id != owner_uuid
-        ):
+        job, job_owner_id = found
+        if job.assignment_id is not None or job_owner_id != owner_id:
             yield f"event: error\ndata: {json.dumps({'error': 'Forbidden'})}\n\n"
             return
 
         # If job is already done, stream the final state immediately
         if job.status in (AIJobStatus.SUCCESS, AIJobStatus.FAILED):
+            succeeded = job.status == AIJobStatus.SUCCESS
             payload = {
                 "job_id": job_id,
                 "status": job.status.value,
-                "result": job.result if job.status == AIJobStatus.SUCCESS else None,
-                "error": job.error_message
-                if job.status == AIJobStatus.FAILED
-                else None,
+                "result": job.result if succeeded else None,
+                "error": None if succeeded else job.error_message,
             }
-            event_type = (
-                "review_complete"
-                if job.status == AIJobStatus.SUCCESS
-                else "review_failed"
-            )
+            event_type = "review_complete" if succeeded else "review_failed"
             yield f"event: {event_type}\ndata: {json.dumps(payload)}\n\n"
             return
-    finally:
-        db.close()
-        engine.dispose()
 
-    # Subscribe to Redis pub/sub
-    redis = aioredis.from_url(settings.redis_url, decode_responses=True)
-    pubsub = redis.pubsub()
-    channel = f"reviewerintel:job:{job_id}"
-    await pubsub.subscribe(channel)
-
-    elapsed = 0
-    try:
         while elapsed < SSE_MAX_DURATION:
             # Non-blocking get with short timeout
             message = await pubsub.get_message(
@@ -146,10 +136,11 @@ async def stream_job_events(
             detail="Invalid job_id format",
         )
 
+    owner_id = current_user.id
     # Sign-in is checked; don't hold its connection for the whole stream
     await db.close()
     return StreamingResponse(
-        _sse_event_generator(job_id, str(current_user.id)),
+        _sse_event_generator(job_id, owner_id, db),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

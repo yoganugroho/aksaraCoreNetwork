@@ -26,7 +26,9 @@ from app.ai_gateway import gateway
 from app.ai_gateway.ledger import record_disposition
 from app.ai_gateway.prompts import get_prompt
 from app.ai_gateway.providers import ChatRequest
+from app.core.errors import problem
 from app.editorial_workflow import desk
+from app.editorial_workflow.actions import act_on
 from app.files.service import FileService
 from app.files.types import PDF
 from app.models.ai_run import AIRun, AIRunStatus, Audience, Disposition
@@ -37,7 +39,7 @@ from app.models.manuscript import Manuscript
 from app.models.manuscript_version import ManuscriptVersion
 from app.models.submission_check_review import SubmissionCheckReview
 from app.models.user import User
-from app.submissions.service import problem
+from app.services.task_queue import enqueue
 
 ASSISTANT = "SUBMISSION_CHECK"
 TEMPLATE_ID = "submission_check.system"
@@ -141,7 +143,7 @@ def _fields(m: Manuscript, version: ManuscriptVersion, file: File, user: User):
 
 async def start(db: AsyncSession, manuscript_id: uuid.UUID, user: User) -> None:
     """Check the policy here (a refusal is a 403) and queue the run."""
-    m, _ = await desk.access(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, desk.DESK_REVIEW, lock=False)
     version = await _latest_submitted(db, m)
     files = [
         f
@@ -163,7 +165,16 @@ async def start(db: AsyncSession, manuscript_id: uuid.UUID, user: User) -> None:
 
     from app.workers.workflow_tasks import run_submission_check
 
-    run_submission_check.delay(str(m.id), str(version.id), str(source.id), str(user.id))
+    enqueue(
+        db,
+        run_submission_check,
+        str(m.id),
+        str(version.id),
+        str(source.id),
+        str(user.id),
+        str(uuid.uuid4()),
+    )
+    await db.commit()
 
 
 def run_sync(
@@ -172,23 +183,28 @@ def run_sync(
     version_id: uuid.UUID,
     file_id: uuid.UUID,
     requester_id: uuid.UUID,
+    check_id: uuid.UUID | None = None,
 ) -> None:
     """The worker's part: read the file, make the one call. The gateway
-    records the run, refused, failed or succeeded."""
+    records the run, refused, failed or succeeded, with `check_id` as its job:
+    a task sent twice finds it and stops."""
+    from app.ai_review.text import extract_text
     from app.services.storage_service import StorageService
-    from app.workers.ai_tasks import _extract_text_for_file
 
+    if check_id and db.scalar(select(AIRun.id).where(AIRun.job_id == check_id)):
+        return
     m = db.get(Manuscript, manuscript_id)
     file = db.get(File, file_id)
     journal = db.get(Journal, m.journal_id)
     data = StorageService().download_to_bytes(file.storage_key)
-    text = _extract_text_for_file(data, file.original_filename).get("full_text", "")
+    text = extract_text(data, file.original_filename).get("full_text", "")
     template = get_prompt(TEMPLATE_ID)
     with gateway.context(
         assistant=ASSISTANT,
         audience=Audience.STAFF,
         requester_type=ActorType.USER,
         requester_id=requester_id,
+        job_id=check_id,
         journal_id=m.journal_id,
         manuscript_id=m.id,
         version_id=version_id,
@@ -254,7 +270,7 @@ async def latest(db: AsyncSession, m: Manuscript) -> dict[str, Any] | None:
 async def view(
     db: AsyncSession, manuscript_id: uuid.UUID, user: User
 ) -> dict[str, Any] | None:
-    m, _ = await desk.access(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, desk.DESK_REVIEW, lock=False)
     return await latest(db, m)
 
 
@@ -265,7 +281,7 @@ async def review(
     run_id: uuid.UUID,
     choices: list[str],
 ) -> Disposition:
-    m, _ = await desk.access(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, desk.DESK_REVIEW, lock=False)
     run = await db.get(AIRun, run_id)
     if (
         run is None

@@ -18,7 +18,6 @@ from app.core.config import settings
 from app.models.journal import BlindMode
 from app.peer_review import registry
 from app.pool_connector.schemas_listing import Listing
-from app.workers import file_tasks
 
 from ..fake_arn import wired
 from ..pool_world import build, client_for, open_round
@@ -41,9 +40,6 @@ CONTRACT = Path(__file__).parents[1] / "fixtures" / "arn_pool_api.yaml"
 @pytest.fixture(autouse=True)
 def setup(monkeypatch):
     monkeypatch.setattr(settings, "feature_reviewer_pool", True)
-    monkeypatch.setattr(
-        file_tasks.process_review_copy, "apply_async", lambda *a, **k: None
-    )
 
 
 def test_the_listing_is_registered_and_is_the_allowlist():

@@ -11,11 +11,11 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.apc.settings_events import APC_SETTINGS_CHANGED
+from app.core.errors import problem
 from app.events import Actor, emit
 from app.models.journal_apc_settings import DEFAULT_INTL_CURRENCY, JournalApcSettings
 from app.models.user import User
 from app.schemas.apc_settings import ApcSettingsIn, ApcSettingsView, PublicApc
-from app.submissions.service import problem
 
 _FIELDS = (
     "local_amount",

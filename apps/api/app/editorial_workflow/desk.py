@@ -19,21 +19,25 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import JournalAccess
+from app.core.errors import problem
 from app.editorial_workflow import messages
-from app.editorial_workflow.assignments import visible
+from app.editorial_workflow.actions import (
+    EDITORS,
+    ManuscriptAction,
+    act_on,
+    journal_roles,
+)
 from app.editorial_workflow.messages import Kind
-from app.editorial_workflow.state import is_handling_editor, transition
+from app.editorial_workflow.state import transition
 from app.events import Actor
 from app.models.desk_message import DeskMessage
 from app.models.journal import Journal
-from app.models.journal_membership import RoleEnum
 from app.models.manuscript import EditorialState, Manuscript
 from app.models.manuscript_version import ManuscriptVersion
 from app.models.user import User
 from app.notifications.types import NotificationType
 from app.services.notification_service import notify
 from app.submissions import revision, views
-from app.submissions.service import problem
 
 BODY_MAX = 20_000
 
@@ -47,22 +51,18 @@ _NOTICE = {
 }
 
 
+DESK_REVIEW = ManuscriptAction(
+    EDITORS, "Only the handling editor or an editor-in-chief does desk review"
+)
+
+
 async def access(
-    db: AsyncSession, manuscript_id: uuid.UUID, user: User, *, lock: bool = False
+    db: AsyncSession, manuscript_id: uuid.UUID, user: User
 ) -> tuple[Manuscript, JournalAccess]:
-    """The handling editor or an EIC of the journal (R3); 404 for staff who
-    don't see the manuscript, 403 for staff who see it but don't handle it."""
-    m, roles = await visible(db, manuscript_id, user, lock=lock)
-    if RoleEnum.EDITOR_IN_CHIEF not in roles and not await is_handling_editor(
-        db, m, user.id
-    ):
-        raise problem(
-            403,
-            "forbidden",
-            "Forbidden",
-            "Only the handling editor or an editor-in-chief does desk review",
-        )
+    """For the desk page, which shows the staff view of the submission."""
+    m, _ = await act_on(db, manuscript_id, user, DESK_REVIEW, lock=False)
     journal = await db.get(Journal, m.journal_id)
+    roles = await journal_roles(db, user.id, m.journal_id)
     return m, JournalAccess(user, journal, roles, is_platform_admin=False)
 
 
@@ -163,7 +163,7 @@ async def render(
     reasons: list[str],
 ) -> str:
     """The template filled in for this manuscript, for the editor to edit."""
-    m, _ = await access(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, DESK_REVIEW, lock=False)
     t = _template(template_id)
     reasons = _reasons(t.kind, reasons)
     version = await _latest_submitted(db, m)
@@ -200,7 +200,7 @@ async def send(
     reasons: list[str],
 ) -> DeskMessage:
     """Desk reject or return to the author, in one transaction."""
-    m, _ = await access(db, manuscript_id, user, lock=True)
+    m, _ = await act_on(db, manuscript_id, user, DESK_REVIEW)
     _template(template_id, kind)
     reasons = _reasons(kind, reasons)
     body = body.strip()
@@ -255,7 +255,7 @@ async def go_to_decision(
     db: AsyncSession, manuscript_id: uuid.UUID, user: User
 ) -> Manuscript:
     """R1 ✚: a revision may skip review and go straight to a decision."""
-    m, _ = await access(db, manuscript_id, user, lock=True)
+    m, _ = await act_on(db, manuscript_id, user, DESK_REVIEW)
     version = await _latest_submitted(db, m)
     if version.number == 1:
         raise problem(

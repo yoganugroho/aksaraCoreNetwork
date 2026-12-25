@@ -34,13 +34,13 @@ from starlette.concurrency import run_in_threadpool
 from app.ai_gateway import gateway
 from app.ai_gateway.ledger import record_disposition
 from app.ai_gateway.prompts import get_prompt
-from app.ai_gateway.providers import ChatRequest
-from app.models.ai_run import AIRun, AIRunStatus, Audience, Disposition
+from app.ai_gateway.providers import ChatRequest, ChatResult
+from app.core.errors import problem
+from app.models.ai_run import AIRun, Audience, Disposition
 from app.models.domain_event import ActorType
 from app.models.publishing import ArticleReference
 from app.models.user import User
 from app.publishing import service
-from app.submissions.service import problem
 
 ASSISTANT = "REFERENCE_STRUCTURING"
 TEMPLATE_ID = "reference_structuring.system"
@@ -141,7 +141,7 @@ def disposition_of(
 # ── Drafting ──────────────────────────────────────────────────────────────
 
 
-def _call(fields: dict[str, Any], prompt: str) -> str:
+def _call(fields: dict[str, Any], prompt: str) -> ChatResult:
     template = get_prompt(TEMPLATE_ID)
     with gateway.context(**fields):
         return gateway.run(
@@ -152,7 +152,7 @@ def _call(fields: dict[str, Any], prompt: str) -> str:
                 template_id=template.id,
             ),
             template=template,
-        ).text
+        )
 
 
 async def _references(
@@ -183,21 +183,10 @@ async def draft(db: AsyncSession, article_id: uuid.UUID, user: User) -> dict[str
     }
     await db.commit()  # release locks while the model writes
     answer = await run_in_threadpool(_call, fields, build_prompt(raws))
-    run = await db.scalar(
-        select(AIRun)
-        .where(
-            AIRun.journal_id == article.journal_id,
-            AIRun.assistant == ASSISTANT,
-            AIRun.requester_id == user.id,
-            AIRun.status == AIRunStatus.SUCCEEDED,
-        )
-        .order_by(AIRun.created_at.desc())
-        .limit(1)
-    )
     try:
-        drafts = parse_answer(answer, raws)
+        drafts = parse_answer(answer.text, raws)
     except UnreadableAnswerError as exc:
-        await record_disposition(db, run.id, Disposition.DISCARDED, by=user.id)
+        await record_disposition(db, answer.run_id, Disposition.DISCARDED, by=user.id)
         await db.commit()
         raise problem(
             502,
@@ -205,7 +194,7 @@ async def draft(db: AsyncSession, article_id: uuid.UUID, user: User) -> dict[str
             "Unreadable Answer",
             "The model's answer couldn't be read; try again",
         ) from exc
-    return {"run_id": run.id, "drafts": drafts}
+    return {"run_id": answer.run_id, "drafts": drafts}
 
 
 # ── Deciding ──────────────────────────────────────────────────────────────

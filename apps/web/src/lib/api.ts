@@ -282,6 +282,7 @@ export interface StartReviewRequest {
   model?: string;
   guideline_text?: string;
   journal_id?: string;
+  framework_id?: string;
 }
 
 export const manuscriptsApi = {

@@ -49,6 +49,7 @@ from app.core.dependencies import (
     get_redis,
     require_verified_email,
 )
+from app.core.errors import problem
 from app.files.service import download_name, read_upload
 from app.models.file import FileComponent, FileStage
 from app.models.manuscript_text import ManuscriptText
@@ -425,7 +426,7 @@ async def optional_user(
 
 
 def _invalid_link() -> HTTPException:
-    return service.problem(
+    return problem(
         400,
         "invalid-or-expired-link",
         "Invalid Link",

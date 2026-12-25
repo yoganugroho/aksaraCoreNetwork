@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
+from app.core.errors import problem
 from app.events import Actor, emit
 from app.files import types as file_types
 from app.files.events import FILE_UPLOADED
@@ -27,26 +28,13 @@ from app.models.manuscript import Manuscript
 from app.models.manuscript_version import ManuscriptVersion
 from app.services.storage_service import StorageService
 
-
-def _problem(code: int, slug: str, title: str, detail: str) -> HTTPException:
-    return HTTPException(
-        status_code=code,
-        detail={
-            "type": f"https://aksara.science/errors/{slug}",
-            "title": title,
-            "status": code,
-            "detail": detail,
-        },
-    )
-
-
 # The author's files of a version. Submitting the version freezes them;
 # review and decision attachments are added to the submitted version later.
 _AUTHOR_STAGES = frozenset({FileStage.SUBMISSION, FileStage.SUPPLEMENT})
 
 
 def _frozen() -> HTTPException:
-    return _problem(
+    return problem(
         status.HTTP_409_CONFLICT,
         "conflict",
         "Version Submitted",
@@ -79,7 +67,7 @@ async def read_upload(file: UploadFile, max_bytes: int = MAX_UPLOAD_BYTES) -> by
     into memory (security review M3). Starlette has already spooled the body
     to disk, so its size is known; without one, read at most one byte past
     the limit."""
-    too_large = _problem(
+    too_large = problem(
         status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
         "file-too-large",
         "File Too Large",
@@ -101,7 +89,7 @@ def check_upload(
     if rule is None:
         raise ValueError(f"{stage.value} files are not uploaded")
     if len(data) > rule.max_bytes:
-        raise _problem(
+        raise problem(
             status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             "file-too-large",
             "File Too Large",
@@ -110,7 +98,7 @@ def check_upload(
     allowed = rule.media_types if only is None else rule.media_types & only
     media_type = file_types.detect_media_type(data)
     if media_type not in allowed:
-        raise _problem(
+        raise problem(
             status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             "unsupported-file",
             "Unsupported File Type",

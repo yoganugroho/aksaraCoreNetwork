@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import CurrentUser, JournalAccess, require_journal_role
+from app.core.errors import problem
 from app.models.ai_job import AIJob
 from app.models.ai_run import AIRun, AIRunStatus
 from app.models.journal_membership import RoleEnum
@@ -33,7 +34,6 @@ from app.schemas.ai_run import (
     MyAIRunPage,
     PreLedgerJob,
 )
-from app.submissions.service import problem
 
 journal_router = APIRouter(prefix="/journals/{journal_id}/ai-runs", tags=["ai-runs"])
 manuscript_router = APIRouter(

@@ -27,8 +27,9 @@ from pathlib import Path
 
 import pytest
 
-from app.services.review_agents.evidence_validator import validate_agent_evidence
-from app.workers import ai_tasks
+from app.ai_review.evidence_validator import validate_agent_evidence
+from app.ai_review.pipeline import ReviewIncompleteError, run_agents
+from app.ai_review.text import parse_sections
 from evals.harness import eval_context, load_pass_marks, provider_for, report
 
 pytestmark = pytest.mark.eval
@@ -40,7 +41,7 @@ QUOTED = re.compile(r'"([^"]{20,300})"')
 
 def _sections(text: str) -> dict[str, str]:
     """What the job builds from an uploaded file, from plain text."""
-    sections = ai_tasks._parse_sections(text)
+    sections = parse_sections(text)
     sections["title"] = text.strip().splitlines()[0]
     sections["full_text"] = text
     return sections
@@ -54,18 +55,15 @@ def _run_case(case: Path, key) -> dict:
         eval_context("PERSONAL_REVIEW"),
     ):
         try:
-            result, agents = ai_tasks._run_multi_agent_review(
-                job_id=f"eval-{case.name}",
-                manuscript_uuid=uuid.uuid4(),
-                sections=_sections(text),
-                provider=key.provider,
-                model=key.model,
-                api_key=key.api_key,
-                base_url=key.base_url,
-                owner_id=str(uuid.uuid4()),
+            result, agents = run_agents(
                 db=None,
+                job_id=f"eval-{case.name}",
+                manuscript_id=str(uuid.uuid4()),
+                sections=_sections(text),
+                key=key,
+                owner_id=str(uuid.uuid4()),
             )
-        except ai_tasks.ReviewIncompleteError as exc:
+        except ReviewIncompleteError as exc:
             return {"case": case.name, "valid": False, "error": str(exc)[:120]}
 
     specialists = [a for a in agents if a.agent_name != "meta_reviewer_agent"]

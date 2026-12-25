@@ -6,6 +6,7 @@ editor's view with names and confidential comments. Real database
 (create_all); storage and the file jobs are faked.
 """
 
+import uuid
 from datetime import UTC, datetime
 
 import fitz
@@ -24,11 +25,13 @@ from app.models.journal import BlindMode, Journal
 from app.models.journal_membership import JournalMembership, RoleEnum
 from app.models.manuscript import Manuscript
 from app.models.manuscript_version import ManuscriptVersion
+from app.models.review import Review
 from app.models.review_assignment import ReviewAssignment
 from app.models.user import User
-from app.peer_review import invitations
+from app.peer_review import invitations, reviews
 from app.services.storage_service import StorageService
-from app.workers import file_tasks
+
+from .crossing import crossing
 
 NOW = datetime.now(UTC)
 PORTAL_FIELDS = {
@@ -63,9 +66,6 @@ def _pdf() -> bytes:
 
 @pytest.fixture(autouse=True)
 def fakes(monkeypatch):
-    monkeypatch.setattr(
-        file_tasks.process_review_copy, "apply_async", lambda *a, **k: None
-    )
     monkeypatch.setattr(StorageService, "__init__", lambda self: None)
     monkeypatch.setattr(StorageService, "upload", lambda self, key, f, ct: key)
 
@@ -413,3 +413,44 @@ async def test_a_closed_round_takes_no_more_review(world, client, assignment):
     )
     assert r.status_code == 409
     assert (await client.get("/reviews/assignments")).json()[0]["round_open"] is False
+
+
+# ── The editor and the reviewer at the same moment ──────────────────────────
+
+
+@pytest.mark.parametrize(
+    "first,second,refused,ends",
+    [
+        ("submit", "cancel", "not-cancellable", "SUBMITTED"),
+        ("cancel", "submit", "not-found", "CANCELLED"),
+        ("cancel", "cancel", "not-cancellable", "CANCELLED"),
+        ("submit", "save", "review-submitted", "SUBMITTED"),
+    ],
+)
+async def test_the_second_of_two_at_once_is_refused(
+    first, second, refused, ends, world, assignment, db_session
+):
+    aid = uuid.UUID(assignment["id"])
+    editor, reviewer = world.editor.id, world.reviewer.id
+
+    async def save(db, text="Late change"):
+        values = {"recommendation": "ACCEPT", "comments_to_author": text}
+        await reviews.save_draft(db, aid, await db.get(User, reviewer), values)
+
+    async def submit(db):
+        await reviews.submit(db, aid, await db.get(User, reviewer))
+
+    async def cancel(db):
+        await invitations.cancel(db, aid, await db.get(User, editor))
+
+    await save(db_session, "Good work.")
+    acts = {"save": save, "submit": submit, "cancel": cancel}
+    done, other = await crossing(db_session, acts[first], acts[second])
+    assert done is None
+    assert other.detail["type"].endswith(f"/{refused}")
+
+    a = await db_session.get(ReviewAssignment, aid, populate_existing=True)
+    assert a.status == ends
+    review = await db_session.scalar(select(Review).where(Review.assignment_id == aid))
+    await db_session.refresh(review)
+    assert review.comments_to_author == "Good work."

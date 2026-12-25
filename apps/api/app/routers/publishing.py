@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import CurrentUser
+from app.core.errors import problem
 from app.files.service import read_upload
 from app.publishing import references, service, translation
 from app.schemas.publishing import (
@@ -53,7 +54,6 @@ from app.schemas.publishing import (
     TranslateIn,
     WithdrawIn,
 )
-from app.submissions.service import problem
 
 router = APIRouter(tags=["publishing"])
 

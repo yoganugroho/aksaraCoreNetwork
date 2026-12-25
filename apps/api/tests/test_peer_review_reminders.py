@@ -273,3 +273,21 @@ async def test_closed_rounds_and_submitted_reviews_get_nothing(world):
     await w.db.commit()
     sent = await send_reminders(w.db, T0 + 7 * DAY)
     assert (sent.review_reminders, sent.invitation_reminders, sent.expired) == (0, 0, 0)
+
+
+async def test_an_editor_who_became_an_author_gets_no_reviewer_names(world):
+    w = world
+    now = datetime.now(UTC)
+    w.db.add(
+        Contributor(
+            manuscript_id=w.m.id,
+            position=2,
+            display_name="Ed Itor",
+            user_id=w.editor.id,
+        )
+    )
+    await _invited(w, at=now)
+    await _accepted(w, now)
+    sent = await send_reminders(w.db, now + 7 * DAY)
+    assert sent.expired == 1
+    assert "editor@example.org" not in [to for _, to, _ in await _notes(w)]

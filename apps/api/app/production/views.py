@@ -21,17 +21,20 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import JournalAccess
-from app.editorial_workflow.assignments import visible
+from app.core.errors import problem
+from app.editorial_workflow.actions import author_roles, staff_roles, visible
 from app.editorial_workflow.state import is_author
 from app.models.file import File, FileStage
 from app.models.manuscript import EditorialState as State
 from app.models.manuscript import Manuscript
 from app.models.production import CopyeditRound, CopyeditSkip, Proof
 from app.models.user import User
-from app.production.catalog import SIGN_OFF_WITHOUT_AUTHOR_AFTER
-from app.production.service import answers_for_the_author, runs_production
+from app.production.catalog import (
+    ANSWERS_FOR_THE_AUTHOR,
+    RUNS_PRODUCTION,
+    SIGN_OFF_WITHOUT_AUTHOR_AFTER,
+)
 from app.submissions import views as submission_views
-from app.submissions.service import problem
 
 IN_PRODUCTION_STATES = (State.ACCEPTED, State.IN_COPYEDIT, State.IN_PRODUCTION)
 
@@ -181,9 +184,9 @@ async def view(
     p = await progress(db, m)
     now = datetime.now(UTC)
     actions: list[str] = []
-    if staff and await runs_production(db, m, user, roles):
+    if staff and await staff_roles(db, m, user, roles) & RUNS_PRODUCTION:
         actions = _staff_actions(m, p, now)
-    elif not staff and await answers_for_the_author(db, m, user):
+    elif not staff and await author_roles(db, m, user) & ANSWERS_FOR_THE_AUTHOR:
         actions = _author_actions(p)
 
     current = p.current_galley

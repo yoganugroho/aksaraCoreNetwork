@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.apc import settings as apc_settings
 from app.core.database import get_db
 from app.core.dependencies import SITE_READS, limiter
+from app.core.errors import problem
 from app.journal_setup import site as journal_site
 from app.journal_setup.catalog import ASSISTANTS, LICENSES
 from app.journal_setup.service import ai_policy_summary, get_journal_settings
@@ -18,7 +19,6 @@ from app.models.journal import Journal
 from app.models.publishing import Issue
 from app.schemas.journal_settings import OpenJournal, PublicAIPolicy, PublicJournal
 from app.services.storage_service import open_for_download
-from app.submissions.service import problem
 
 router = APIRouter(prefix="/public/journals", tags=["public"])
 

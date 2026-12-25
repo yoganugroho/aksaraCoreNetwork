@@ -1,10 +1,13 @@
 from collections.abc import AsyncGenerator
+from functools import lru_cache
 
+from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
 
@@ -45,3 +48,14 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             raise
         finally:
             await session.close()
+
+
+@lru_cache
+def _sync_sessions() -> sessionmaker[Session]:
+    """One engine per process, made on first use (so after a worker forks)."""
+    return sessionmaker(create_engine(settings.database_url_sync, pool_pre_ping=True))
+
+
+def sync_session() -> Session:
+    """A synchronous session, for Celery tasks and work done in a thread."""
+    return _sync_sessions()()

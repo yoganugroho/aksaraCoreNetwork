@@ -49,6 +49,7 @@ from app.models.publishing import (
     ArticleText,
     Issue,
 )
+from app.models.queued_task import QueuedTask
 from app.models.review import Review
 from app.models.review_assignment import AssignmentStatus, ReviewAssignment
 from app.models.review_comment import ReviewComment
@@ -144,6 +145,7 @@ __all__ = [
     "KeySource",
     "PoolSettings",
     "PublisherProfile",
+    "QueuedTask",
     "HomePage",
     "JournalPoolConnection",
     "ConnectionStatus",

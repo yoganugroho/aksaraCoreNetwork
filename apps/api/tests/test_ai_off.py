@@ -35,6 +35,8 @@ from app.models import (
 )
 from app.services.ai_provider_service import AIProviderService
 
+from .queued_tasks import on_queued
+
 REQ = ChatRequest(model="", system_prompt="S", prompt="P", template_id="review.system")
 
 
@@ -181,7 +183,7 @@ def queued(monkeypatch):
 
     calls = []
     for task in (ai_tasks.run_full_review, ai_tasks.extract_metadata):
-        monkeypatch.setattr(task, "delay", lambda *a, **k: calls.append(a))
+        on_queued(monkeypatch, task, lambda *a: calls.append(a))
     return calls
 
 

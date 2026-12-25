@@ -20,6 +20,7 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
 from app.events import Actor
 from app.models.pool import PoolJob, PoolJobStatus
 from app.models.review import Review
@@ -29,7 +30,6 @@ from app.models.user import User
 from app.peer_review import invitations, reviews
 from app.pool_connector.client import ArnClient, ArnError
 from app.pool_connector.jobs import arn_problem
-from app.submissions.service import problem
 
 _STATUS = {s.value.lower(): s.value for s in PoolJobStatus}
 

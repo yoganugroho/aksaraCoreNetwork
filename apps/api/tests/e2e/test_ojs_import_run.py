@@ -44,6 +44,7 @@ from tests.fixtures.ojs.build import write
 
 from .. import test_crossref_task as _x11
 from .. import test_publishing_articles as _pb2
+from ..queued_tasks import on_queued
 
 world, client, ready, stored = _pb2.world, _pb2.client, _pb2.ready, _pb2.stored
 BASE = "https://old.example.org/index.php/eco"
@@ -74,10 +75,10 @@ def readable(monkeypatch, stored):
 def queued(monkeypatch):
     """What the API and the event handlers queue, instead of Redis."""
     q: dict[str, list] = {"dry_run": [], "run_import": [], "deposits": []}
-    monkeypatch.setattr(import_tasks.dry_run, "delay", q["dry_run"].append)
-    monkeypatch.setattr(import_tasks.run_import, "delay", q["run_import"].append)
+    on_queued(monkeypatch, import_tasks.dry_run, q["dry_run"].append)
+    on_queued(monkeypatch, import_tasks.run_import, q["run_import"].append)
     for task in (indexing_tasks.crossref_deposit, indexing_tasks.doaj_push):
-        monkeypatch.setattr(task, "delay", lambda *a: q["deposits"].append(a))
+        on_queued(monkeypatch, task, lambda *a: q["deposits"].append(a))
     return q
 
 

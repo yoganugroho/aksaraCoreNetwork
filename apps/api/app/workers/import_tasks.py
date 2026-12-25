@@ -34,6 +34,8 @@ async def _run(run_id: uuid.UUID) -> str:
     try:
         async with async_sessionmaker(engine, expire_on_commit=False)() as db:
             run = await db.get(ImportRun, run_id)
+            if run.status != "IMPORTING":
+                return run.status  # sent twice
             path = tmp / "export.xml"
             _fetch(run.file_key, path)
             return (await import_run(db, run_id, path)).status
@@ -51,6 +53,8 @@ async def _dry_run(run_id: uuid.UUID) -> str:
     try:
         async with async_sessionmaker(engine, expire_on_commit=False)() as db:
             run = await db.get(ImportRun, run_id)
+            if run.status != "PARSING":
+                return run.status  # sent twice
             path = tmp / "export.xml"
             _fetch(run.file_key, path)
             return (await plan_run(db, run_id, path)).status

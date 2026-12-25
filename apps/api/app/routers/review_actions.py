@@ -164,9 +164,9 @@ async def update_comment(
 ) -> ReviewCommentRead:
     from sqlalchemy import select
 
+    from app.ai_review.prompt_injection_guard import sanitize_user_comment
     from app.models.manuscript import Manuscript
     from app.models.review_comment import ReviewComment
-    from app.services.review_agents.prompt_injection_guard import sanitize_user_comment
 
     # Load comment and verify ownership via manuscript
     result = await db.execute(
@@ -267,8 +267,8 @@ async def create_memory(
     current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
 ) -> ReviewerMemoryRead:
+    from app.ai_review.prompt_injection_guard import sanitize_user_comment
     from app.models.reviewer_memory import ReviewerMemory
-    from app.services.review_agents.prompt_injection_guard import sanitize_user_comment
 
     memory = ReviewerMemory(
         # New columns

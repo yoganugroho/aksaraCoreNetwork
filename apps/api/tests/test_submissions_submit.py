@@ -9,6 +9,7 @@ import uuid
 
 import fitz
 import pytest
+from fastapi import HTTPException
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -425,3 +426,33 @@ async def test_the_draft_contributor_is_linked_by_default(world, client, db_sess
         )
     ).scalar_one()
     assert me.user_id == world.author.id
+
+
+# ── The same paper twice at once ──────────────────────────────────────────
+
+
+async def test_two_submits_of_one_draft_submit_it_once(world, client, db_session):
+    mid = uuid.UUID(await _ready(client, world))
+    make = async_sessionmaker(db_session.bind, expire_on_commit=False)
+    async with make() as first, make() as second:
+        # Loaded before the first commits, and held as the request holds them
+        seen = await second.get(Manuscript, mid)
+        version = await submit_module.service.current_version(second, seen)
+        await submit_module.submit(
+            first, mid, await first.get(User, world.author.id), license_agreed=True
+        )
+        with pytest.raises(HTTPException) as refused:
+            await submit_module.submit(
+                second,
+                mid,
+                await second.get(User, world.author.id),
+                license_agreed=True,
+            )
+    assert refused.value.status_code == 409
+    assert version.number == 1
+    m = await db_session.get(Manuscript, mid, populate_existing=True)
+    assert (m.editorial_state, m.number) == ("SUBMITTED", 1)
+    receipts = await db_session.execute(
+        select(Notification).where(Notification.type == "submissions.receipt")
+    )
+    assert len(receipts.all()) == 1

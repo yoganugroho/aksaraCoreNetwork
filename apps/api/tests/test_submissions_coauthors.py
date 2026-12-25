@@ -5,6 +5,8 @@ expiry, and linking a co-author who confirms while signed in. Real database
 (create_all); storage is faked; the raw tokens are captured at issue.
 """
 
+import asyncio
+import contextlib
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -12,6 +14,7 @@ import fitz
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
@@ -24,7 +27,7 @@ from app.models.manuscript import Manuscript
 from app.models.user import User
 from app.routers.submission_drafts import optional_user
 from app.services.storage_service import StorageService
-from app.submissions import coauthors
+from app.submissions import coauthors, revision
 
 
 def _pdf() -> bytes:
@@ -383,3 +386,78 @@ async def test_withdrawing_voids_every_link(world, client, db_session, tokens):
         r = await client.post("/coauthor-confirmations/peek", json={"token": token})
         assert r.status_code == 400
     assert [c for _, c in await _confirmations(db_session, mid)] == [None, None, None]
+
+
+# ── Two co-authors at once ────────────────────────────────────────────────
+
+
+async def test_two_last_confirmations_at_once_submit(
+    world, client, db_session, tokens, monkeypatch
+):
+    """Neither may miss the other's answer and leave the paper a draft."""
+    mid, _ = await _waiting(client, world)
+    both_answered = asyncio.Barrier(2)
+    is_waiting = coauthors.is_waiting
+
+    async def after_both(db, manuscript_id):
+        with contextlib.suppress(TimeoutError, asyncio.BrokenBarrierError):
+            await asyncio.wait_for(both_answered.wait(), 0.5)
+        return await is_waiting(db, manuscript_id)
+
+    monkeypatch.setattr(coauthors, "is_waiting", after_both)
+    make = async_sessionmaker(db_session.bind, expire_on_commit=False)
+
+    async def confirm(email):
+        async with make() as db:
+            return await coauthors.confirm(db, tokens[email], None)
+
+    finished = await asyncio.gather(
+        confirm("charles@example.org"), confirm("grace@example.org")
+    )
+    assert sorted(finished) == [False, True]
+    assert await _state(db_session, mid) == ("SUBMITTED", 1)
+
+
+@pytest.mark.parametrize("other", ["declines", "withdrawn"])
+async def test_a_confirmation_crossing_a_decline_or_withdrawal(
+    other, world, client, db_session, tokens, monkeypatch
+):
+    """One waits for the other. They took the link and the manuscript in
+    opposite order, so the database stopped one of them: a 500."""
+    mid, _ = await _waiting(client, world)
+    author = world.current
+    make = async_sessionmaker(db_session.bind, expire_on_commit=False)
+    link_used, ending = asyncio.Event(), asyncio.Event()
+    redeem, end_wait = coauthors.redeem_action_token, coauthors.end_wait
+
+    async def slow_redeem(db, *, token, purpose):
+        row = await redeem(db, token=token, purpose=purpose)
+        if token == tokens["charles@example.org"]:
+            link_used.set()
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(ending.wait(), 0.5)
+        return row
+
+    async def slow_end_wait(db, m):
+        ending.set()
+        await asyncio.sleep(0.1)
+        await end_wait(db, m)
+
+    monkeypatch.setattr(coauthors, "redeem_action_token", slow_redeem)
+    monkeypatch.setattr(coauthors, "end_wait", slow_end_wait)
+
+    async def confirm():
+        async with make() as db:
+            return await coauthors.confirm(db, tokens["charles@example.org"], None)
+
+    async def end():
+        await link_used.wait()
+        async with make() as db:
+            if other == "declines":
+                await coauthors.decline(db, tokens["grace@example.org"], None)
+            else:
+                await revision.withdraw(db, uuid.UUID(mid), author, "Changed my mind")
+
+    assert await asyncio.gather(confirm(), end()) == [False, None]
+    state = "DRAFT" if other == "declines" else "WITHDRAWN"
+    assert await _state(db_session, mid) == (state, None)

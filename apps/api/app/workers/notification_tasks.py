@@ -1,10 +1,9 @@
 """
 Email delivery task (SPEC-notifications R4), on the `notifications` queue.
 
-Queued by notification_service after the caller commits, with argsrepr set
-to the notification id only: `email` holds the unredacted message (it may
-contain a token link), so it must never be logged. Retries pass the same
-argsrepr again.
+Queued by notification_service with enqueue(), so logs show the notification
+id only: `email` holds the unredacted message (it may contain a token link),
+which must never be logged. Retries pass the same argsrepr again.
 """
 
 import logging

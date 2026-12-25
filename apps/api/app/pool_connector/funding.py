@@ -27,6 +27,7 @@ from datetime import datetime
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
 from app.events import Actor, emit
 from app.models.pool import PoolJob, PoolJobStatus
 from app.models.review_round import ReviewRound
@@ -39,7 +40,6 @@ from app.pool_connector.events import (
     JOB_CONFIRMED,
 )
 from app.pool_connector.jobs import arn_problem, editor_job, screen
-from app.submissions.service import problem
 
 logger = logging.getLogger(__name__)
 

@@ -18,6 +18,7 @@ from app.workers import import_tasks
 from tests.fixtures.ojs.build import write
 
 from . import test_publishing_articles as _pb2
+from .queued_tasks import on_queued
 
 world, client, ready = _pb2.world, _pb2.client, _pb2.ready
 BASE = "https://old.example.org/index.php/eco"
@@ -49,7 +50,7 @@ def storage(monkeypatch):
 @pytest.fixture
 def queued(monkeypatch):
     sent = []
-    monkeypatch.setattr(import_tasks.dry_run, "delay", sent.append)
+    on_queued(monkeypatch, import_tasks.dry_run, sent.append)
     monkeypatch.setattr(settings, "feature_ojs_importer", True)
     return sent
 

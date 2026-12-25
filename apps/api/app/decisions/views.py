@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
 from app.decisions import service
 from app.files.access import ViewerRole, allowed_role, viewer_role
 from app.files.review_copy import author_copy_of
@@ -30,7 +31,6 @@ from app.models.review import Review
 from app.models.review_assignment import ReviewAssignment
 from app.models.review_round import ReviewerAlias, ReviewRound
 from app.models.user import User
-from app.submissions.service import problem
 
 
 @dataclass

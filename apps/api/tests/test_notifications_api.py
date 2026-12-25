@@ -19,6 +19,8 @@ from app.main import create_app
 from app.models import EmailStatus, JournalMembership, Notification, RoleEnum, User
 from app.workers import notification_tasks
 
+from .queued_tasks import on_queued
+
 
 class World:
     def __init__(self, db):
@@ -75,10 +77,10 @@ async def client(world, db_session):
 @pytest.fixture
 def queued(monkeypatch):
     calls = []
-    monkeypatch.setattr(
+    on_queued(
+        monkeypatch,
         notification_tasks.send_notification_email,
-        "apply_async",
-        lambda args=None, kwargs=None, **o: calls.append(args),
+        lambda *a: calls.append(a),
     )
     return calls
 
@@ -268,7 +270,7 @@ async def test_cli_waits_for_the_worker_and_reports_sent(sessions, monkeypatch):
     monkeypatch.setattr(settings, "smtp_host", "smtp.example.org")
     monkeypatch.setattr(notification_tasks, "send_email", lambda email, cfg: "<id>")
     task = notification_tasks.send_notification_email
-    monkeypatch.setattr(task, "apply_async", lambda args=None, **o: task.run(*args))
+    on_queued(monkeypatch, task, task.run)
 
     status, error = await cli.send_test_email(sessions, "someone@example.org", timeout=5)
     assert (status, error) == (EmailStatus.SENT, None)

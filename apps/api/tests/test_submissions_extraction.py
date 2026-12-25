@@ -30,7 +30,10 @@ from app.models.user import User
 from app.services.ai_provider_service import AIProviderService
 from app.services.storage_service import StorageService
 from app.submissions.suggestions import parse_suggestions
+from app.ai_review import progress
 from app.workers import ai_tasks
+
+from .queued_tasks import on_queued
 
 
 def _pdf() -> bytes:
@@ -71,7 +74,7 @@ def storage(monkeypatch):
     monkeypatch.setattr(StorageService, "__init__", lambda self: None)
     monkeypatch.setattr(StorageService, "upload", lambda self, key, f, ct: key)
     monkeypatch.setattr(StorageService, "download_to_bytes", lambda self, key: PDF)
-    monkeypatch.setattr(ai_tasks, "_publish_event", lambda *a, **k: None)
+    monkeypatch.setattr(progress, "publish", lambda *a, **k: None)
 
 
 @pytest.fixture
@@ -87,9 +90,7 @@ def fake(tmp_path):
 def queued(monkeypatch):
     """Capture the task instead of sending it to Celery."""
     calls = []
-    monkeypatch.setattr(
-        ai_tasks.extract_metadata, "delay", lambda *a, **k: calls.append((a, k))
-    )
+    on_queued(monkeypatch, ai_tasks.extract_metadata, lambda *a: calls.append(a))
     return calls
 
 
@@ -164,9 +165,8 @@ async def _extract_and_run(client, world, queued):
     mid, file_id = await _draft_with_file(client, world)
     r = await client.post(f"/manuscripts/{mid}/extract")
     assert r.status_code == 202, r.text
-    (args, kwargs) = queued[-1]
-    assert kwargs["input_file_id"] == file_id
-    ai_tasks.extract_metadata(*args, **kwargs)
+    assert queued[-1][6] == file_id  # input_file_id
+    ai_tasks.extract_metadata(*queued[-1])
     return mid
 
 
@@ -394,3 +394,37 @@ async def test_ai_off_for_the_instance_is_refused(world, client, monkeypatch, qu
     mid, _ = await _draft_with_file(client, world)
     assert (await client.post(f"/manuscripts/{mid}/extract")).status_code == 403
     assert queued == []
+
+
+async def test_a_refused_part_saves_nothing(world, client, db_session, fake, queued):
+    """One reference is too long: the title and authors aren't saved either, so
+    trying again doesn't add the authors twice."""
+    mid = await _extract_and_run(client, world, queued)
+    url = f"/manuscripts/{mid}/suggestions"
+    run_id = (await client.get(url)).json()["run_id"]
+    accept = {"action": "accept"}
+    choices = {
+        "title": accept,
+        "contributors": [accept, accept],
+        "references": [{"action": "edit", "value": "x" * 2001}],
+    }
+    r = await client.post(f"{url}/{run_id}/review", json=choices)
+    assert r.status_code == 422, r.text
+    await db_session.rollback()  # what the request's session does
+    await db_session.refresh(world.author)
+    await db_session.refresh(world.journal)
+
+    draft = (await client.get(f"/manuscripts/{mid}/draft")).json()
+    assert draft["texts"] == []
+    assert [c["display_name"] for c in draft["contributors"]] == ["Author"]
+
+    r = await client.post(
+        f"{url}/{run_id}/review", json={**choices, "references": [accept]}
+    )
+    assert r.status_code == 200, r.text
+    draft = (await client.get(f"/manuscripts/{mid}/draft")).json()
+    assert [c["display_name"] for c in draft["contributors"]] == [
+        "Author",
+        "Ada Lovelace",
+        "Charles Babbage",
+    ]

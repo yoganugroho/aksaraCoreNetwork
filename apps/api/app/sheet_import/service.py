@@ -12,6 +12,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
 from app.models.journal import Journal
 from app.models.publishing import Article, ArticleText, Issue
 from app.models.user import User
@@ -24,7 +25,6 @@ from app.sheet_import.parser import (
     parse,
     read_rows,
 )
-from app.submissions.service import problem
 
 
 async def _existing(

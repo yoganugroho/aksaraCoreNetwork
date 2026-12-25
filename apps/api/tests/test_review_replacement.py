@@ -22,7 +22,6 @@ from app.models.review_assignment import ReviewAssignment
 from app.models.review_round import ReviewerAlias, ReviewRound
 from app.models.user import User
 from app.peer_review import reviews
-from app.workers import file_tasks
 
 from .fake_arn import wired
 from .pool_world import build, client_for, open_round
@@ -40,9 +39,6 @@ JOB = {
 @pytest.fixture(autouse=True)
 def setup(monkeypatch):
     monkeypatch.setattr(settings, "feature_reviewer_pool", True)
-    monkeypatch.setattr(
-        file_tasks.process_review_copy, "apply_async", lambda *a, **k: None
-    )
 
 
 @pytest.fixture

@@ -30,7 +30,9 @@ from app.models import (
     JournalIndexingSettings,
 )
 from app.publishing.events import ARTICLE_PUBLISHED, ARTICLE_UPDATED
-from app.workers import indexing_tasks
+from app.workers import indexing_tasks, queue_tasks
+
+from .queued_tasks import on_queued
 
 WHEN = datetime(2024, 5, 1, tzinfo=UTC)
 A1 = str(uuid.uuid4())
@@ -63,8 +65,8 @@ def crossref_on(monkeypatch):
 def sent(monkeypatch):
     """Tasks queued after commit, instead of Redis."""
     queued = []
-    monkeypatch.setattr(
-        indexing_tasks.crossref_deposit, "delay", lambda *a: queued.append(a)
+    on_queued(
+        monkeypatch, indexing_tasks.crossref_deposit, lambda *a: queued.append(a)
     )
     return queued
 
@@ -479,10 +481,10 @@ def test_tasks_run_on_the_indexing_queue():
 async def test_a_broker_error_after_commit_is_logged_not_raised(
     db_session, world, monkeypatch
 ):
-    def down(*a):
+    def down(args):
         raise ConnectionError("Redis is restarting")
 
-    monkeypatch.setattr(indexing_tasks.crossref_deposit, "delay", down)
+    monkeypatch.setattr(queue_tasks.send_queued, "apply_async", down)
     _, article = world
     attempt = await deposits.request(db_session, article.id)
     assert (await _reload(db_session, attempt)).status == "PENDING"

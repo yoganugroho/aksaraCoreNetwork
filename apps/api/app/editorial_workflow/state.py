@@ -10,9 +10,10 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
 from app.editorial_workflow.transitions import FINAL_STATES, ROWS, Role, Row
 from app.events import Actor, emit
 from app.models.contributor import Contributor
@@ -20,11 +21,11 @@ from app.models.domain_event import ActorType
 from app.models.editor_assignment import EditorAssignment
 from app.models.journal_membership import JournalMembership, RoleEnum
 from app.models.manuscript import EditorialState, Manuscript
-from app.submissions.service import problem
+from app.models.user import User
 
 __all__ = ["FINAL_STATES", "transition"]
 
-_MEMBERSHIP_ROLES = {
+MEMBERSHIP_ROLES = {
     RoleEnum.EDITOR_IN_CHIEF: Role.EIC,
     RoleEnum.JOURNAL_MANAGER: Role.MANAGER,
 }
@@ -57,6 +58,23 @@ async def is_author(db: AsyncSession, m: Manuscript, user_id: uuid.UUID) -> bool
     return found.first() is not None
 
 
+async def editors_to_tell(
+    db: AsyncSession, m: Manuscript, also: uuid.UUID | None = None
+) -> list[User]:
+    """Who gets an editors' notice about this manuscript: its active editors,
+    plus `also`. Never one of its authors (domain-model path 9)."""
+    assigned = select(EditorAssignment.user_id).where(
+        EditorAssignment.manuscript_id == m.id,
+        EditorAssignment.removed_at.is_(None),
+    )
+    found = await db.execute(
+        select(User)
+        .where(or_(User.id.in_(assigned), User.id == also))
+        .order_by(User.id)
+    )
+    return [u for u in found.scalars().all() if not await is_author(db, m, u.id)]
+
+
 async def is_corresponding_author(
     db: AsyncSession, m: Manuscript, user_id: uuid.UUID
 ) -> bool:
@@ -80,10 +98,10 @@ async def _staff_roles(
         select(JournalMembership.role).where(
             JournalMembership.user_id == user_id,
             JournalMembership.journal_id == m.journal_id,
-            JournalMembership.role.in_(list(_MEMBERSHIP_ROLES)),
+            JournalMembership.role.in_(list(MEMBERSHIP_ROLES)),
         )
     )
-    roles = {_MEMBERSHIP_ROLES[r] for r in found.scalars()}
+    roles = {MEMBERSHIP_ROLES[r] for r in found.scalars()}
     if await is_handling_editor(db, m, user_id):
         roles.add(Role.HANDLING_EDITOR)
     return roles
@@ -114,6 +132,10 @@ async def transition(
     actor: Actor,
     payload: dict[str, Any],
 ) -> None:
+    # The caller may have loaded `m` before someone else moved it: lock it and
+    # check the state as it is now. Flush first, or the caller's changes are lost.
+    await db.flush()
+    await db.refresh(m, ["editorial_state"], with_for_update=True)
     current = EditorialState(m.editorial_state)
     row = ROWS.get((current, to))
     if row is None or not await _may(db, m, actor, row.roles):

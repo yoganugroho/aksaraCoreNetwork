@@ -23,14 +23,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
-from starlette.concurrency import run_in_threadpool
 
-from app.ai_gateway import gateway
 from app.ai_gateway.ledger import record_disposition
+from app.ai_review.reviews import start_review
 from app.core.config import settings
+from app.core.errors import problem
 from app.files.review_copy import is_releasable
 from app.journal_setup.service import get_ai_policy
-from app.models.ai_job import AIJob, AIJobStatus, AIJobType
+from app.models.ai_job import AIJob, AIJobStatus
 from app.models.ai_run import AIRun, AIRunStatus, Audience, Disposition
 from app.models.domain_event import ActorType
 from app.models.file import File
@@ -41,7 +41,6 @@ from app.models.review_comment import ReviewComment
 from app.models.review_round import ReviewRound
 from app.models.user import User
 from app.peer_review import reviews
-from app.submissions.service import problem
 
 ASSISTANT = "REVIEW_ASSISTANT"
 # The reviewer's action → the comment's stored status
@@ -121,26 +120,10 @@ async def start(db: AsyncSession, assignment_id: uuid.UUID, user: User) -> AIJob
             "The assistant is already reading this paper",
         )
     fields = gateway_fields(a, rnd, m.journal_id, copy.id)
-    await run_in_threadpool(lambda: gateway.check(**fields))
-
-    job = AIJob(manuscript_id=m.id, job_type=AIJobType.FULL_REVIEW, assignment_id=a.id)
-    db.add(job)
-    await db.commit()
-    await db.refresh(job)
-
-    from app.workers.ai_tasks import run_full_review
-
-    run_full_review.delay(
-        str(job.id),
-        str(m.id),
-        copy.storage_key,
-        None,
-        None,
-        None,
-        str(m.owner_id),
-        str(a.id),
-        str(copy.id),
+    job = await start_review(
+        db, m, copy.storage_key, assignment_id=a.id, reviewer_fields=fields
     )
+    await db.refresh(job)
     return job
 
 

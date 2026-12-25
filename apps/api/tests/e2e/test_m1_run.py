@@ -58,12 +58,15 @@ from app.models.journal_membership import JournalMembership, RoleEnum
 from app.models.manuscript import Manuscript
 from app.models.user import User
 from app.services.ai_provider_service import AIProviderService
+from app.ai_review import progress
 from app.workers import ai_tasks, workflow_tasks
 
 from .. import test_peer_review_assistant as assistant_test
 from .. import test_submission_check as check_test
 from .. import test_submissions_extraction as extraction_test
 from ..anonymity import test_double_blind as anon
+from ..queued_tasks import on_queued
+from ..recorded_answers import AGENT_TEMPLATES
 
 # The anonymity suite's fakes: storage as a dict, the files queue, tokens
 store, queue, tokens = anon.store, anon.queue, anon.tokens
@@ -87,7 +90,7 @@ LETTER = (
 ANSWERS = {
     "metadata.system": json.dumps(extraction_test.ANSWER),
     "submission_check.system": json.dumps(check_test.ANSWER),
-    "review.system": assistant_test.ANSWER,
+    **dict.fromkeys(AGENT_TEMPLATES, assistant_test.ANSWER),
     "decision_letter_draft.system": LETTER,
 }
 
@@ -100,7 +103,7 @@ def fake(tmp_path, monkeypatch):
     for template_id, answer in ANSWERS.items():
         (tmp_path / template_id).mkdir()
         (tmp_path / template_id / "default.txt").write_text(answer)
-    monkeypatch.setattr(ai_tasks, "_publish_event", lambda *a, **k: None)
+    monkeypatch.setattr(progress, "publish", lambda *a, **k: None)
     f = FakeProvider(tmp_path)
     with gateway.fake_provider(f):
         yield f
@@ -116,15 +119,12 @@ def tasks(monkeypatch):
         ("review", ai_tasks.run_full_review),
     ):
         queued[name] = []
-        monkeypatch.setattr(
-            task, "delay", lambda *a, _n=name, **k: queued[_n].append((a, k))
-        )
+        on_queued(monkeypatch, task, lambda *a, _n=name: queued[_n].append(a))
     return queued
 
 
 def _run(task, queued: list) -> None:
-    args, kwargs = queued.pop()
-    task(*args, **kwargs)
+    task(*queued.pop())
 
 
 # ── The people (accounts exist; registration is covered elsewhere) ────────

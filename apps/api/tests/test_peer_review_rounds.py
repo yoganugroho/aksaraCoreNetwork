@@ -10,13 +10,16 @@ import uuid
 from datetime import UTC, datetime
 
 import pytest
+from fastapi import HTTPException
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.main import create_app
 from app.models import DomainEvent, Notification
+from app.models.contributor import Contributor
 from app.models.editor_assignment import EditorAssignment
 from app.models.file import AnonStatus, File, FileComponent, FileStage
 from app.models.journal import BlindMode, Journal
@@ -29,6 +32,8 @@ from app.models.user import User
 from app.peer_review import rounds
 from app.workers import file_tasks
 
+from .queued_tasks import on_queued
+
 PDF = "application/pdf"
 NOW = datetime.now(UTC)
 
@@ -36,11 +41,7 @@ NOW = datetime.now(UTC)
 @pytest.fixture(autouse=True)
 def queued(monkeypatch):
     jobs = []
-    monkeypatch.setattr(
-        file_tasks.process_review_copy,
-        "apply_async",
-        lambda args=None, **kw: jobs.append(args),
-    )
+    on_queued(monkeypatch, file_tasks.process_review_copy, lambda *a: jobs.append(a))
     return jobs
 
 
@@ -377,3 +378,44 @@ async def test_editors_are_told_when_enough_reviews_are_in(world, client, db_ses
     ).all()
     assert notes == [("editor@example.org", "ECO-0001: 2 reviews are in")]
     assert await _state(db_session, world) == "UNDER_REVIEW"
+
+
+async def test_an_editor_who_became_an_author_isnt_told(world, client, db_session):
+    body = (await client.post(f"/manuscripts/{world.m.id}/rounds")).json()
+    rnd = await db_session.get(ReviewRound, uuid.UUID(body["id"]))
+    db_session.add_all(
+        [
+            _assignment(rnd.id, "a@example.org", "SUBMITTED", world.reviewer.id),
+            _assignment(rnd.id, "b@example.org", "SUBMITTED", world.eic.id),
+            Contributor(
+                manuscript_id=world.m.id,
+                position=1,
+                display_name="Editor",
+                user_id=world.editor.id,
+            ),
+        ]
+    )
+    await db_session.flush()
+    await rounds.review_submitted(db_session, rnd)
+    await db_session.commit()
+    assert (await db_session.execute(select(Notification.id))).all() == []
+
+
+# ── Two editors at once ───────────────────────────────────────────────────
+
+
+async def test_two_starts_at_once_open_one_round(world, db_session):
+    make = async_sessionmaker(db_session.bind, expire_on_commit=False)
+    async with make() as first, make() as second:
+        # Loaded before the first commits, and held as the request holds it
+        seen = await second.get(Manuscript, world.m.id)
+        await rounds.start_round(
+            first, world.m.id, await first.get(User, world.editor.id)
+        )
+        with pytest.raises(HTTPException) as refused:
+            await rounds.start_round(
+                second, world.m.id, await second.get(User, world.editor.id)
+            )
+    assert refused.value.status_code == 409
+    assert seen.number == 1
+    assert [r.number for r in await rounds.rounds_of(db_session, world.m.id)] == [1]

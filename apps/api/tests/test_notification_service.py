@@ -4,6 +4,7 @@ DB-backed (`make infra`); Celery is patched, nothing is queued for real.
 """
 import uuid
 from dataclasses import replace
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
@@ -12,7 +13,9 @@ from app.core.config import settings
 from app.models import EmailStatus, Notification, User
 from app.notifications.types import REGISTRY, NotificationType
 from app.services.notification_service import notify
-from app.workers import notification_tasks
+from app.workers import notification_tasks, queue_tasks
+
+from .queued_tasks import send_at_once
 
 TEST = NotificationType.SYSTEM_TEST_EMAIL
 CTX = {"name": "Ada"}
@@ -26,6 +29,7 @@ def queued(monkeypatch):
     def fake_apply_async(args=None, kwargs=None, **options):
         calls.append({"args": args, "kwargs": kwargs, **options})
 
+    send_at_once(monkeypatch)
     monkeypatch.setattr(
         notification_tasks.send_notification_email, "apply_async", fake_apply_async
     )
@@ -79,6 +83,31 @@ async def test_rollback_queues_nothing_and_keeps_no_row(db_session, queued, emai
     # A later real commit must not send the rolled-back email.
     await _user(db_session, "later@example.org")
     assert queued == []
+
+
+async def test_an_email_redis_refused_is_sent_by_the_sweep(
+    db_session, queued, email_on, monkeypatch
+):
+    """It used to be lost: nothing tried again."""
+
+    def refused(*a, **k):
+        raise ConnectionError("redis is down")
+
+    with monkeypatch.context() as down:
+        down.setattr(queue_tasks.send_queued, "apply_async", refused)
+        down.setattr(
+            notification_tasks.send_notification_email, "apply_async", refused
+        )
+        n = await notify(
+            db_session, type=TEST, recipient="ada@example.org", context=CTX
+        )
+        await db_session.commit()  # doesn't raise
+    assert queued == []
+
+    monkeypatch.setattr(queue_tasks, "SWEEP_AFTER", timedelta(0))
+    queue_tasks.sweep_queued.run()
+    assert [c["args"][0] for c in queued] == [str(n.id)]
+    assert "Hello Ada" in queued[0]["args"][1]["text"]
 
 
 async def test_row_contents(db_session, queued, email_on):

@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
 from app.events import Actor
 from app.files.service import FileService
 from app.journal_setup.catalog import LICENSES
@@ -96,7 +97,7 @@ async def _draft(
 
 
 def _failures_problem(failures) -> Exception:
-    exc = service.problem(
+    exc = problem(
         422,
         "submission-incomplete",
         "Submission Incomplete",
@@ -286,7 +287,7 @@ async def submit(
     Check the draft. With co-author confirmation on (R5), start the wait and
     leave the manuscript a draft; otherwise finish the submission now.
     """
-    m, version, settings = await service.editable(db, manuscript_id, user)
+    m, version, settings = await service.editable(db, manuscript_id, user, lock=True)
     texts = await _texts(db, m)
     contributors = await service.list_contributors(db, m.id)
 

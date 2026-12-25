@@ -16,6 +16,8 @@ from fastapi import HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
+from app.editorial_workflow.transitions import Role
 from app.events import Actor, emit
 from app.files.service import FileService
 from app.journal_setup.service import JournalSettings, get_journal_settings
@@ -47,28 +49,10 @@ SUGGESTIONS_MAX = 10  # per kind
 _DRAFT_STAGES = frozenset({FileStage.SUBMISSION, FileStage.SUPPLEMENT})
 
 
-def problem(
-    code: int, slug: str, title: str, detail: str, errors: dict[str, str] | None = None
-):
-    body: dict[str, Any] = {
-        "type": f"https://aksara.science/errors/{slug}",
-        "title": title,
-        "status": code,
-        "detail": detail,
-    }
-    if errors:
-        body["errors"] = [{"field": f, "message": m} for f, m in errors.items()]
-    return HTTPException(status_code=code, detail=body)
-
-
 def _invalid(errors: dict[str, str]) -> HTTPException:
     return problem(
         422, "validation", "Invalid Submission", "Some fields are not valid", errors
     )
-
-
-def _not_found() -> HTTPException:
-    return problem(404, "not-found", "Not Found", "No such manuscript")
 
 
 def facts(settings: JournalSettings) -> JournalFacts:
@@ -97,20 +81,22 @@ async def current_version(db: AsyncSession, m: Manuscript) -> ManuscriptVersion:
 
 
 async def own_manuscript(
-    db: AsyncSession, manuscript_id: uuid.UUID, user: User
+    db: AsyncSession, manuscript_id: uuid.UUID, user: User, *, lock: bool = False
 ) -> Manuscript:
     """A journal manuscript the user submitted; 404 for anyone else."""
-    m = await db.get(Manuscript, manuscript_id)
-    if m is None or m.journal_id is None or m.owner_id != user.id:
-        raise _not_found()
+    # builds on this module
+    from app.editorial_workflow.actions import ManuscriptAction, act_on
+
+    own = ManuscriptAction(frozenset({Role.SUBMITTER}), refusal=None)
+    m, _ = await act_on(db, manuscript_id, user, own, lock=lock)
     return m
 
 
 async def editable(
-    db: AsyncSession, manuscript_id: uuid.UUID, user: User
+    db: AsyncSession, manuscript_id: uuid.UUID, user: User, *, lock: bool = False
 ) -> tuple[Manuscript, ManuscriptVersion, JournalSettings]:
     """The submitter's manuscript with an open version they may change."""
-    m = await own_manuscript(db, manuscript_id, user)
+    m = await own_manuscript(db, manuscript_id, user, lock=lock)
     version = await current_version(db, m)
     if m.editorial_state not in EDITABLE_STATES or version.submitted_at is not None:
         raise problem(
@@ -237,6 +223,26 @@ async def put_text(
     keywords: list[str] | None,
 ) -> ManuscriptText:
     m, _, settings = await editable(db, manuscript_id, user)
+    row = await write_text(
+        db, m, settings, language, title=title, abstract=abstract, keywords=keywords
+    )
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+async def write_text(
+    db: AsyncSession,
+    m: Manuscript,
+    settings: JournalSettings,
+    language: str,
+    *,
+    title: str | None,
+    abstract: str | None,
+    keywords: list[str] | None,
+) -> ManuscriptText:
+    """Check and write, in the caller's transaction; like the other `write_*`,
+    for a manuscript the caller got from `editable`."""
     values, errors = {}, {}
     for name, check, value in (
         ("language", lambda x: v.check_language(x, facts(settings)), language),
@@ -270,8 +276,6 @@ async def put_text(
         values["keywords"],
     )
     _touch(m)
-    await db.commit()
-    await db.refresh(row)
     return row
 
 
@@ -292,6 +296,12 @@ async def put_references(
     db: AsyncSession, manuscript_id: uuid.UUID, user: User, references: list[str]
 ) -> list[str]:
     m, _, _ = await editable(db, manuscript_id, user)
+    cleaned = write_references(m, references)
+    await db.commit()
+    return cleaned
+
+
+def write_references(m: Manuscript, references: list[str]) -> list[str]:
     cleaned = [r.strip() for r in references if r.strip()]
     if len(cleaned) > REFERENCES_MAX:
         raise _invalid({"references": f"Use at most {REFERENCES_MAX} references"})
@@ -301,7 +311,6 @@ async def put_references(
             {f"references.{long[0]}": f"Keep a reference to {REFERENCE_MAX} characters"}
         )
     m.reference_list = cleaned
-    await db.commit()
     return cleaned
 
 
@@ -365,6 +374,18 @@ async def put_contributors(
 ) -> list[Contributor]:
     """Replace the whole ordered list (R4), so the order can't drift."""
     m, version, _ = await editable(db, manuscript_id, user)
+    await write_contributors(db, m, version, user, items)
+    await db.commit()
+    return await list_contributors(db, m.id)
+
+
+async def write_contributors(
+    db: AsyncSession,
+    m: Manuscript,
+    version: ManuscriptVersion,
+    user: User,
+    items: list[dict],
+) -> None:
     rows, errors = _check_contributors(items)
     if errors:
         raise _invalid(errors)
@@ -399,8 +420,6 @@ async def put_contributors(
         payload={"version_id": version.id, "count": len(rows)},
     )
     _touch(m)
-    await db.commit()
-    return await list_contributors(db, m.id)
 
 
 async def list_contributors(

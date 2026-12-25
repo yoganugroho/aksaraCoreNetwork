@@ -14,10 +14,8 @@ Imported articles are never deposited automatically (decision 10, X16).
 
 from __future__ import annotations
 
-import logging
 import uuid
 
-from sqlalchemy import event as sa_event
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -30,8 +28,7 @@ from app.models.journal_indexing_settings import JournalIndexingSettings
 from app.models.publishing import Article
 from app.publishing import events as publishing_events
 from app.publishing.catalog import IMPORTED_SOURCES
-
-logger = logging.getLogger(__name__)
+from app.services.task_queue import enqueue
 
 DEPOSIT_SUCCEEDED = "indexing.deposit.succeeded"
 DEPOSIT_FAILED = "indexing.deposit.failed"
@@ -49,19 +46,9 @@ def queue_after_commit(
     db: Session, attempt_id: uuid.UUID, target: str = CROSSREF
 ) -> None:
     """Send the attempt to the worker once `db` commits."""
+    from app.workers.indexing_tasks import crossref_deposit, doaj_push
 
-    def _send(_session: Session) -> None:
-        from app.workers.indexing_tasks import crossref_deposit, doaj_push
-
-        task = crossref_deposit if target == CROSSREF else doaj_push
-        try:
-            task.delay(str(attempt_id))
-        except Exception:
-            # The attempt is committed and stays PENDING; the daily recheck
-            # sends it (workers/indexing_tasks.recheck_submitted).
-            logger.exception("Could not queue deposit attempt %s", attempt_id)
-
-    sa_event.listen(db, "after_commit", _send, once=True)
+    enqueue(db, crossref_deposit if target == CROSSREF else doaj_push, str(attempt_id))
 
 
 def latest_attempt(article_id: uuid.UUID, target: str):

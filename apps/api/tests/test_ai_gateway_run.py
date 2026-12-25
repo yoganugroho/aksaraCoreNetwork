@@ -36,6 +36,8 @@ from app.models import (
 )
 from app.services.ai_provider_service import AIProviderService
 
+from .recorded_answers import AGENT_TEMPLATES, record
+
 
 @pytest.fixture(autouse=True)
 def _ai_on(monkeypatch):
@@ -55,15 +57,13 @@ AGENT_ANSWER = {
 
 @pytest.fixture
 def recordings(tmp_path):
-    for template_id, text in (
-        ("review.system", json.dumps(AGENT_ANSWER)),
-        (
-            "metadata.system",
-            json.dumps({"title": "T", "abstract": "A", "keywords": [], "authors": []}),
-        ),
-    ):
-        (tmp_path / template_id).mkdir()
-        (tmp_path / template_id / "default.txt").write_text(text)
+    record(tmp_path, json.dumps(AGENT_ANSWER))
+    record(tmp_path, json.dumps(AGENT_ANSWER), "review.system")
+    record(
+        tmp_path,
+        json.dumps({"title": "T", "abstract": "A", "keywords": [], "authors": []}),
+        "metadata.system",
+    )
     return tmp_path
 
 
@@ -313,18 +313,19 @@ async def test_a_provider_without_embeddings_writes_nothing(db_session, owner):
     assert await _runs(db_session) == []
 
 
-# ── The old function names ────────────────────────────────────────────────
+# ── The callers ────────────────────────────────────────────────
 
 
-async def test_old_names_go_through_the_gateway(db_session, owner, fake):
+async def test_the_callers_go_through_the_gateway(db_session, owner, fake):
+    from app.ai_review import metadata
     from app.services.kb_ingestion import _compute_embedding
-    from app.workers import ai_tasks
 
     with _ctx(owner, assistant="METADATA_EXTRACTION"):
-        text, tokens_in, tokens_out = ai_tasks._get_ai_response(
-            "p", "fake", "fake-1", "k", system_prompt=ai_tasks.METADATA_SYSTEM_PROMPT
+        metadata.extract(
+            Key("fake", "fake-1", "k", None, KeySource.USER),
+            metadata.PERSONAL_PROMPT,
+            "Body text.",
         )
-        assert (tokens_in, tokens_out) == (0, 0)  # the old callers expect ints
         assert _compute_embedding("q", "fake", "fake-1", "k") != []
         assert _compute_embedding("q", "openai", "gpt-4o", "") == []  # no key: no call
     chat, embed = await _runs(db_session)
@@ -355,16 +356,16 @@ async def _job(db_session, owner, job_type):
 @pytest.fixture
 def no_side_effects(monkeypatch):
     from app.services.storage_service import StorageService
-    from app.workers import ai_tasks
+    from app.ai_review import progress, text as ai_review_text
 
     monkeypatch.setattr(StorageService, "__init__", lambda self: None)
     monkeypatch.setattr(StorageService, "download_to_bytes", lambda self, key: b"%PDF")
     monkeypatch.setattr(
-        ai_tasks,
-        "_extract_text_for_file",
+        ai_review_text,
+        "extract_text",
         lambda data, name: {"title": "T", "abstract": "A", "full_text": "Body text."},
     )
-    monkeypatch.setattr(ai_tasks, "_publish_event", lambda *a, **k: None)
+    monkeypatch.setattr(progress, "publish", lambda *a, **k: None)
 
 
 async def test_a_personal_review_writes_one_row_per_agent_call(
@@ -396,10 +397,12 @@ async def test_a_personal_review_writes_one_row_per_agent_call(
             Audience.OWNER,
             owner.id,
         )
-        assert (run.prompt_template_id, run.prompt_template_version) == (
-            "review.system",
-            1,
-        )
+        assert run.prompt_template_version == 1
+    # Each agent sends its own instructions, and the ledger says which
+    assert [r.prompt_template_id for r in runs] == list(AGENT_TEMPLATES)
+    assert [r.system_prompt for r in fake.received] == [
+        get_prompt(t).text for t in AGENT_TEMPLATES
+    ]
 
 
 async def test_extract_metadata_writes_one_row(
@@ -479,7 +482,7 @@ async def test_review_comments_still_link_to_the_job(
         AGENT_ANSWER,
         comments=[{"content": "Clarify the method.", "section": "methods"}],
     )
-    (recordings / "review.system" / "default.txt").write_text(json.dumps(answer))
+    record(recordings, json.dumps(answer))
     manuscript, job = await _job(db_session, owner, AIJobType.FULL_REVIEW)
     run_full_review(
         job_id=str(job.id),

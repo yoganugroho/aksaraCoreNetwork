@@ -92,6 +92,18 @@ def create_test_db():
     conn.close()
 
 
+# ── Nothing is sent to a real Redis ─────────────────────────────────────────
+@pytest.fixture(autouse=True)
+def nothing_sent(monkeypatch):
+    """Queued work stays in the database; tests that want it sent use
+    queued_tasks.py or patch these again."""
+    from app.workers.event_tasks import deliver_event
+    from app.workers.queue_tasks import send_queued
+
+    for task in (deliver_event, send_queued):
+        monkeypatch.setattr(task, "apply_async", lambda *a, **k: None)
+
+
 # ── Rate limiter isolation ──────────────────────────────────────────────────
 @pytest.fixture(autouse=True)
 def reset_rate_limiter():

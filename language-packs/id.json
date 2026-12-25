@@ -733,6 +733,8 @@
         "noJournal": "Tanpa Konteks Jurnal",
         "guidelinesNote": "Pedoman ini ditulis oleh staf jurnal.",
         "defaultProvider": "Penyedia AI Bawaan",
+        "framework": "Kerangka bidang",
+        "noFramework": "Tanpa Kerangka Bidang",
         "download": "Unduh PDF",
         "starting": "Memulai…",
         "rereview": "Telaah ulang",

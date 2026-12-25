@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import CurrentUser, get_redis, require_verified_email
+from app.core.errors import problem
 from app.files.service import download_name, read_upload
 from app.models.user import User
 from app.peer_review import assistant, invitations, reviews
@@ -49,7 +50,6 @@ from app.peer_review.schemas_reviewer import (
 )
 from app.services.action_tokens import TokenInvalid
 from app.services.auth_service import AuthService
-from app.submissions.service import problem
 
 router = APIRouter(tags=["reviewer"])
 

@@ -1,0 +1,34 @@
+{
+  "summary": "An observational association is presented as causal, without adjustment for key confounders.",
+  "score": 3,
+  "comments": [
+    {
+      "type": "major",
+      "content": "The design cannot support the claim that \"Parks therefore prevent childhood asthma\"; this is an observational association.",
+      "evidence_quote": "Parks therefore prevent childhood asthma"
+    },
+    {
+      "type": "major",
+      "content": "Confounding is likely: \"Household income and parental smoking were not available.\"",
+      "evidence_quote": "Household income and parental smoking were not available."
+    },
+    {
+      "type": "minor",
+      "content": "The authors state that \"the effect was strongest among children with a family history of asthma\", but no subgroup analysis is reported.",
+      "evidence_quote": "the effect was strongest among children with a family history of asthma"
+    }
+  ],
+  "recommendation": "major_revision",
+  "recommendation_justification": "The causal language must go and confounding must be addressed.",
+  "required_revisions": [
+    "Replace causal claims with associational language."
+  ],
+  "major_concerns": [
+    "Unmeasured confounding by income and smoking."
+  ],
+  "scores": {
+    "overall": 3,
+    "methodology": 3,
+    "novelty": 5
+  }
+}

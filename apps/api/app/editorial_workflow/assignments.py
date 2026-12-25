@@ -17,23 +17,25 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import JournalAccess
-from app.core.permissions import STAFF_ROLES
+from app.core.errors import problem
 from app.editorial_workflow import events as ew
+from app.editorial_workflow.actions import (
+    ManuscriptAction,
+    act_on,
+    journal_roles,
+    visible,
+)
 from app.editorial_workflow.state import is_author, transition
-from app.editorial_workflow.transitions import FINAL_STATES
+from app.editorial_workflow.transitions import FINAL_STATES, Role
 from app.events import Actor, emit
 from app.models.editor_assignment import EditorAssignment
-from app.models.journal import Journal
-from app.models.journal_membership import JournalMembership, RoleEnum
+from app.models.journal_membership import RoleEnum
 from app.models.manuscript import EditorialState, Manuscript
 from app.models.user import User
 from app.notifications.types import NotificationType
 from app.services.notification_service import notify
 from app.submissions import views
-from app.submissions.service import problem
 
-MANAGERS = frozenset({RoleEnum.EDITOR_IN_CHIEF, RoleEnum.JOURNAL_MANAGER})
 ASSIGNABLE = frozenset({RoleEnum.EDITOR_IN_CHIEF, RoleEnum.ASSOCIATE_EDITOR})
 
 
@@ -46,63 +48,12 @@ class Editor:
     assigned_at: datetime
 
 
-async def _roles(
-    db: AsyncSession, user_id: uuid.UUID, journal_id: uuid.UUID
-) -> frozenset[RoleEnum]:
-    found = await db.execute(
-        select(JournalMembership.role).where(
-            JournalMembership.user_id == user_id,
-            JournalMembership.journal_id == journal_id,
-        )
-    )
-    return frozenset(found.scalars())
-
-
-async def visible(
-    db: AsyncSession, manuscript_id: uuid.UUID, user: User, *, lock: bool = False
-) -> tuple[Manuscript, frozenset[RoleEnum]]:
-    """The manuscript as the submissions staff list sees it for this user,
-    or 404: no staff role, an author of it, a draft, or (associate editor)
-    not assigned."""
-    m = await db.get(Manuscript, manuscript_id)
-    roles = (
-        await _roles(db, user.id, m.journal_id)
-        if m is not None and m.journal_id
-        else frozenset()
-    )
-    if roles & STAFF_ROLES:
-        journal = await db.get(Journal, m.journal_id)
-        access = JournalAccess(user, journal, roles, is_platform_admin=False)
-        query = select(Manuscript).where(
-            Manuscript.id == manuscript_id, views.staff_scope(access)
-        )
-        if lock:
-            query = query.with_for_update()
-        found = (await db.execute(query)).scalar_one_or_none()
-        if found is not None:
-            return found, roles
-    raise problem(404, "not-found", "Not Found", "No such manuscript")
-
-
-async def _managed(
-    db: AsyncSession, manuscript_id: uuid.UUID, user: User
-) -> Manuscript:
-    m, roles = await visible(db, manuscript_id, user, lock=True)
-    if not roles & MANAGERS:
-        raise problem(
-            403,
-            "forbidden",
-            "Forbidden",
-            "Only an editor-in-chief or manager manages editors",
-        )
-    if EditorialState(m.editorial_state) in FINAL_STATES:
-        raise problem(
-            409,
-            "invalid-state",
-            "Invalid State",
-            f"A manuscript in {m.editorial_state} has no editors to change",
-        )
-    return m
+_MANAGE = ManuscriptAction(
+    frozenset({Role.EIC, Role.MANAGER}),
+    "Only an editor-in-chief or manager manages editors",
+    states=frozenset(EditorialState) - FINAL_STATES,
+    wrong_state="A manuscript in {state} has no editors to change",
+)
 
 
 async def _active(db: AsyncSession, manuscript_id: uuid.UUID) -> list[EditorAssignment]:
@@ -154,9 +105,12 @@ async def list_editors(
 async def assign(
     db: AsyncSession, manuscript_id: uuid.UUID, user: User, editor_id: uuid.UUID
 ) -> list[Editor]:
-    m = await _managed(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, _MANAGE)
     editor = await db.get(User, editor_id)
-    if editor is None or not await _roles(db, editor_id, m.journal_id) & ASSIGNABLE:
+    if (
+        editor is None
+        or not await journal_roles(db, editor_id, m.journal_id) & ASSIGNABLE
+    ):
         raise problem(
             422,
             "not-an-editor",
@@ -235,7 +189,7 @@ async def _make_lead(db: AsyncSession, active: list[EditorAssignment], row) -> N
 async def set_lead(
     db: AsyncSession, manuscript_id: uuid.UUID, user: User, editor_id: uuid.UUID
 ) -> list[Editor]:
-    m = await _managed(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, _MANAGE)
     row, active = await _assignment(db, m, editor_id)
     if not row.is_lead:
         await _make_lead(db, active, row)
@@ -247,7 +201,7 @@ async def set_lead(
 async def remove(
     db: AsyncSession, manuscript_id: uuid.UUID, user: User, editor_id: uuid.UUID
 ) -> list[Editor]:
-    m = await _managed(db, manuscript_id, user)
+    m, _ = await act_on(db, manuscript_id, user, _MANAGE)
     row, active = await _assignment(db, m, editor_id)
     if len(active) == 1:
         raise problem(

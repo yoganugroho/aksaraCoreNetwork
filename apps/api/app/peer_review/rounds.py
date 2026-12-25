@@ -16,13 +16,13 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.editorial_workflow.assignments import visible
-from app.editorial_workflow.state import transition
+from app.core.errors import problem
+from app.editorial_workflow.actions import visible
+from app.editorial_workflow.state import editors_to_tell, transition
 from app.events import Actor, emit
 from app.files.review_copy import create_review_copy
 from app.files.types import PDF
 from app.journal_setup.service import get_journal_settings
-from app.models.editor_assignment import EditorAssignment
 from app.models.file import File, FileComponent, FileStage
 from app.models.journal import BlindMode
 from app.models.manuscript import EditorialState, Manuscript
@@ -33,7 +33,6 @@ from app.models.user import User
 from app.notifications.types import NotificationType
 from app.peer_review.events import ROUND_CLOSED, ROUND_REOPENED, ROUND_STARTED
 from app.services.notification_service import notify
-from app.submissions.service import problem
 from app.submissions.views import identity_strings
 
 # The component whose PDF reviewers get (files R4)
@@ -283,17 +282,7 @@ async def review_submitted(db: AsyncSession, rnd: ReviewRound) -> bool:
     settings = await get_journal_settings(db, m.journal_id)
     if await _submitted_count(db, rnd.id) != settings.reviewers_per_paper:
         return False
-    editors = (
-        await db.execute(
-            select(User)
-            .join(EditorAssignment, EditorAssignment.user_id == User.id)
-            .where(
-                EditorAssignment.manuscript_id == m.id,
-                EditorAssignment.removed_at.is_(None),
-            )
-        )
-    ).scalars()
-    for editor in editors:
+    for editor in await editors_to_tell(db, m):
         await notify(
             db,
             type=NotificationType.PEER_REVIEW_ENOUGH_REVIEWS,

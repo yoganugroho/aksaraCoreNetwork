@@ -1,5 +1,5 @@
 """
-Unit tests for app.services.review_agents.prompt_injection_guard
+Unit tests for app.ai_review.prompt_injection_guard
 
 Covers:
 - sanitize_section_text: truncation, injection removal, type safety
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.review_agents.prompt_injection_guard import (
+from app.ai_review.prompt_injection_guard import (
     MAX_COMMENT_LENGTH,
     MAX_QUERY_LENGTH,
     MAX_SECTION_LENGTH,

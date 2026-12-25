@@ -16,9 +16,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.editorial_workflow.state import is_author
+from app.editorial_workflow.state import editors_to_tell
 from app.models.contributor import Contributor
-from app.models.editor_assignment import EditorAssignment
 from app.models.manuscript import Manuscript
 from app.models.user import User
 from app.notifications.types import NotificationType
@@ -53,19 +52,6 @@ async def authors(db: AsyncSession, m: Manuscript) -> list[User]:
     return await _users(db, {m.owner_id, *corresponding.scalars()})
 
 
-async def editors(
-    db: AsyncSession, m: Manuscript, also: uuid.UUID | None = None
-) -> list[User]:
-    assigned = await db.execute(
-        select(EditorAssignment.user_id).where(
-            EditorAssignment.manuscript_id == m.id,
-            EditorAssignment.removed_at.is_(None),
-        )
-    )
-    ids = set(assigned.scalars()) | ({also} if also else set())
-    return [u for u in await _users(db, ids) if not await is_author(db, m, u.id)]
-
-
 async def tell_authors(
     db: AsyncSession, m: Manuscript, type_: NotificationType, **extra: Any
 ) -> None:
@@ -89,7 +75,7 @@ async def tell_editors(
     **extra: Any,
 ) -> None:
     fields = await _fields(db, m)
-    for user in await editors(db, m, also):
+    for user in await editors_to_tell(db, m, also):
         await notify(
             db,
             type=type_,

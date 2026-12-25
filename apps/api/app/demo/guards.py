@@ -9,8 +9,8 @@ import uuid
 from fastapi import HTTPException
 
 from app.core.config import settings
+from app.core.errors import problem
 from app.demo.accounts import ACCOUNTS, DEMO_JOURNAL_ID
-from app.submissions.service import problem
 
 _DEMO_USER_IDS = frozenset(a.user_id for a in ACCOUNTS.values())
 

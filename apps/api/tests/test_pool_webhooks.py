@@ -16,7 +16,6 @@ from app.models import DomainEvent
 from app.models.pool import PoolEventSeen, PoolJob
 from app.pool_connector import webhooks
 from app.pool_connector.connections import connect
-from app.workers import file_tasks
 
 from .fake_arn import signed, wired
 from .pool_world import build, client_for, open_round
@@ -35,9 +34,6 @@ JOB = {
 @pytest.fixture(autouse=True)
 def setup(monkeypatch):
     monkeypatch.setattr(settings, "feature_reviewer_pool", True)
-    monkeypatch.setattr(
-        file_tasks.process_review_copy, "apply_async", lambda *a, **k: None
-    )
     monkeypatch.setattr(webhooks, "now", lambda: NOW)
 
 

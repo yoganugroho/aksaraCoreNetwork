@@ -30,6 +30,8 @@ from app.workers import file_tasks
 
 from . import _files_world
 
+from .queued_tasks import send_at_once
+
 R = _files_world.R
 world = _files_world.world
 client = _files_world.client
@@ -88,6 +90,7 @@ def queued(monkeypatch):
     def fake_apply_async(args=None, kwargs=None, **options):
         calls.append({"args": args, **options})
 
+    send_at_once(monkeypatch)
     monkeypatch.setattr(file_tasks.process_review_copy, "apply_async", fake_apply_async)
     return calls
 

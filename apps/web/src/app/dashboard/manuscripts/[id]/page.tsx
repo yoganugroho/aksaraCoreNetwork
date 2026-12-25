@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useParams } from 'next/navigation';
-import { apiErrorMessage, manuscriptsApi, ManuscriptDetail, ReviewResult, journalsApi, JournalRead, aiProvidersApi, AIProviderConfigRead } from '@/lib/api';
+import { apiErrorMessage, manuscriptsApi, ManuscriptDetail, ReviewResult, journalsApi, JournalRead, aiProvidersApi, AIProviderConfigRead, domainFrameworksApi, FrameworkRead } from '@/lib/api';
 import { refusalMessage } from '@/lib/ai-runs';
 import {
   ArrowLeftIcon,
@@ -192,6 +192,8 @@ export default function ManuscriptDetailPage() {
   const [selectedJournalId, setSelectedJournalId] = useState<string>('');
   const [providers, setProviders] = useState<AIProviderConfigRead[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<string>('');
+  const [frameworks, setFrameworks] = useState<FrameworkRead[]>([]);
+  const [selectedFrameworkId, setSelectedFrameworkId] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
   const [isStartingReview, setIsStartingReview] = useState(false);
   const [reviewError, setReviewError] = useState('');
@@ -207,14 +209,16 @@ export default function ManuscriptDetailPage() {
 
   const loadManuscriptAndJournals = useCallback(async () => {
     try {
-      const [manuscriptRes, journalsRes, providersRes] = await Promise.all([
+      const [manuscriptRes, journalsRes, providersRes, frameworksRes] = await Promise.all([
         manuscriptsApi.get(id),
         journalsApi.list(),
-        aiProvidersApi.list()
+        aiProvidersApi.list(),
+        domainFrameworksApi.list()
       ]);
       setManuscript(manuscriptRes.data);
       setJournals(journalsRes.data);
       setProviders(providersRes.data.items.filter(p => p.is_active));
+      setFrameworks(frameworksRes.data);
     } catch {
       // handle 404 or other errors
     } finally {
@@ -240,7 +244,8 @@ export default function ManuscriptDetailPage() {
     try {
       await manuscriptsApi.startReview(id, {
         journal_id: selectedJournalId || undefined,
-        provider: selectedProvider || undefined
+        provider: selectedProvider || undefined,
+        framework_id: selectedFrameworkId || undefined
       });
       // Immediately refresh
       await loadManuscript();
@@ -344,6 +349,20 @@ export default function ManuscriptDetailPage() {
               <option value="">{t('page.defaultProvider')}</option>
               {providers.map((p) => (
                 <option key={p.id} value={p.provider}>{p.provider}</option>
+              ))}
+            </select>
+          )}
+
+          {(manuscript.status === 'UPLOADED' || manuscript.status === 'REVIEWED' || manuscript.status === 'FAILED') && frameworks.length > 0 && (
+            <select
+              value={selectedFrameworkId}
+              onChange={(e) => setSelectedFrameworkId(e.target.value)}
+              aria-label={t('page.framework')}
+              className="input-base text-sm py-2 px-3 w-full sm:w-48 appearance-none bg-surface-sunken border border-border"
+            >
+              <option value="">{t('page.noFramework')}</option>
+              {frameworks.map((f) => (
+                <option key={f.id} value={f.id}>{f.name}</option>
               ))}
             </select>
           )}

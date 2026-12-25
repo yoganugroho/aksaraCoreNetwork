@@ -34,6 +34,8 @@ from app.workers import workflow_tasks
 
 from .test_submissions_views import _draft, _submit
 
+from .queued_tasks import on_queued
+
 ANSWER = {
     "flags": [
         {
@@ -88,10 +90,8 @@ def fake(tmp_path):
 @pytest.fixture
 def queued(monkeypatch):
     calls = []
-    monkeypatch.setattr(
-        workflow_tasks.run_submission_check,
-        "delay",
-        lambda *a, **k: calls.append((a, k)),
+    on_queued(
+        monkeypatch, workflow_tasks.run_submission_check, lambda *a: calls.append(a)
     )
     return calls
 
@@ -204,8 +204,7 @@ async def _check(client, mid, queued):
     """Start a check over HTTP, then run the queued task here."""
     r = await client.post(f"/manuscripts/{mid}/submission-check")
     assert r.status_code == 202, r.text
-    args, kwargs = queued[-1]
-    workflow_tasks.run_submission_check(*args, **kwargs)
+    workflow_tasks.run_submission_check(*queued[-1])
 
 
 # ── Pure parts ──────────────────────────────────────────────────────────────
@@ -300,6 +299,16 @@ async def test_review_keeps_or_discards_each_flag(
     again = await client.post(url, json={"choices": ["keep", "keep"]})
     assert again.status_code == 409
     assert await _state(db_session, mid) == "DESK_REVIEW"
+
+
+async def test_a_check_sent_twice_runs_once(
+    client, world, mid, db_session, fake, queued
+):
+    await _check(client, mid, queued)
+    workflow_tasks.run_submission_check(*queued[-1])
+    assert len(await _runs(db_session)) == 1
+    await _check(client, mid, queued)  # asked for again: a new run
+    assert len(await _runs(db_session)) == 2
 
 
 async def test_flags_are_for_the_handler_and_eic_only(client, world, mid, fake, queued):

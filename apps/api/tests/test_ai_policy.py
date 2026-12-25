@@ -33,10 +33,14 @@ from app.models import (
     KeySource,
     Manuscript,
     ManuscriptVersion,
+    QueuedTask,
     User,
 )
 from app.models.journal import BlindMode
 from app.services.ai_provider_service import AIProviderService
+
+from .recorded_answers import record
+from .queued_tasks import on_queued
 
 ANSWER = json.dumps(
     {
@@ -59,8 +63,8 @@ def _ai_on(monkeypatch):
 
 @pytest.fixture
 def fake(tmp_path):
-    (tmp_path / "review.system").mkdir()
-    (tmp_path / "review.system" / "default.txt").write_text(ANSWER)
+    record(tmp_path, ANSWER)
+    record(tmp_path, ANSWER, "review.system")
     f = FakeProvider(tmp_path)
     with gateway.fake_provider(f):
         yield f
@@ -334,16 +338,16 @@ async def test_a_journal_run_refuses_a_supplied_key(w, fake, decrypted):
 @pytest.fixture
 def no_side_effects(monkeypatch):
     from app.services.storage_service import StorageService
-    from app.workers import ai_tasks
+    from app.ai_review import progress, text as ai_review_text
 
     monkeypatch.setattr(StorageService, "__init__", lambda self: None)
     monkeypatch.setattr(StorageService, "download_to_bytes", lambda self, key: b"%PDF")
     monkeypatch.setattr(
-        ai_tasks,
-        "_extract_text_for_file",
+        ai_review_text,
+        "extract_text",
         lambda data, name: {"title": "T", "abstract": "A", "full_text": "Body text."},
     )
-    monkeypatch.setattr(ai_tasks, "_publish_event", lambda *a, **k: None)
+    monkeypatch.setattr(progress, "publish", lambda *a, **k: None)
 
 
 async def test_a_journal_review_uses_the_journal_key_though_the_owner_has_one(
@@ -491,7 +495,7 @@ async def test_double_blind_accepts_the_confirmed_review_copy(
 # ── At the API (R2; journal-setup criterion 7) ────────────────────────────
 
 
-async def _post(w, path):
+async def _post(w, path, body=None):
     from app.core.database import get_db
     from app.core.dependencies import get_current_user
     from app.main import create_app
@@ -506,14 +510,14 @@ async def _post(w, path):
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as ac:
-        return await ac.post(path, json={})
+        return await ac.post(path, json=body or {})
 
 
 async def test_starting_a_disallowed_review_is_a_403_problem(w, monkeypatch):
     from app.workers import ai_tasks
 
     queued = []
-    monkeypatch.setattr(ai_tasks.run_full_review, "delay", lambda *a: queued.append(a))
+    on_queued(monkeypatch, ai_tasks.run_full_review, lambda *a: queued.append(a))
     await _set_journal(w, allowed_assistants=["METADATA_EXTRACTION"])
 
     r = await _post(w, f"/manuscripts/{w.manuscript.id}/review")
@@ -536,10 +540,35 @@ async def test_an_allowed_review_is_queued(w, monkeypatch):
     from app.workers import ai_tasks
 
     queued = []
-    monkeypatch.setattr(ai_tasks.run_full_review, "delay", lambda *a: queued.append(a))
+    on_queued(monkeypatch, ai_tasks.run_full_review, lambda *a: queued.append(a))
 
     r = await _post(w, f"/manuscripts/{w.manuscript.id}/review")
 
     assert r.status_code == 202, r.text
     assert len(queued) == 1
     assert await _runs(w.db) == []  # the check writes a row only when it refuses
+
+
+@pytest.mark.parametrize(
+    ("path", "task"), [("review", "run_full_review"), ("extract-metadata", None)]
+)
+async def test_a_job_started_while_redis_is_down_is_kept(w, monkeypatch, path, task):
+    from app.workers import ai_tasks, queue_tasks
+
+    def down(*a, **k):
+        raise ConnectionError("redis is down")
+
+    for queue in (
+        ai_tasks.run_full_review,
+        ai_tasks.extract_metadata,
+        queue_tasks.send_queued,
+    ):
+        monkeypatch.setattr(queue, "apply_async", down)
+
+    r = await _post(w, f"/manuscripts/{w.personal.id}/{path}")
+
+    assert r.status_code == 202, r.text
+    [row] = (await w.db.scalars(select(QueuedTask))).all()
+    assert row.task == f"app.workers.ai_tasks.{task or 'extract_metadata'}"
+    [job] = (await w.db.scalars(select(AIJob))).all()
+    assert str(job.id) == r.json()["job_id"]

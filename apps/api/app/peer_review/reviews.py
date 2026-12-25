@@ -19,14 +19,13 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.editorial_workflow.state import is_handling_editor
+from app.core.errors import problem
+from app.editorial_workflow.state import editors_to_tell
 from app.events import Actor, emit
 from app.files.review_copy import is_releasable
 from app.files.service import FileService
 from app.journal_setup.service import JournalSettings, get_journal_settings
-from app.models.editor_assignment import EditorAssignment
 from app.models.file import File, FileStage
-from app.models.journal_membership import RoleEnum
 from app.models.manuscript import Manuscript
 from app.models.manuscript_version import ManuscriptVersion
 from app.models.review import Review
@@ -38,7 +37,6 @@ from app.peer_review.catalog import QUESTIONS, RECOMMENDATIONS
 from app.peer_review.events import REVIEW_REOPENED, REVIEW_SUBMITTED
 from app.peer_review.rounds import review_submitted
 from app.services.notification_service import notify
-from app.submissions.service import problem
 
 S = AssignmentStatus
 _RECOMMENDATIONS = frozenset(r.id for r in RECOMMENDATIONS)
@@ -75,7 +73,7 @@ async def _own(
         or a.status not in (S.ACCEPTED.value, S.SUBMITTED.value)
     ):
         raise _not_found()
-    rnd = await db.get(ReviewRound, a.round_id)
+    rnd = await db.get(ReviewRound, a.round_id, populate_existing=True)
     return a, rnd, await db.get(Manuscript, rnd.manuscript_id)
 
 
@@ -166,7 +164,11 @@ async def my_assignments(db: AsyncSession, user: User) -> list[Portal]:
 async def _writable(
     db: AsyncSession, assignment_id: uuid.UUID, user: User
 ) -> tuple[ReviewAssignment, ReviewRound, Manuscript]:
-    a, rnd, m = await _own(db, assignment_id, user)
+    """The reviewer's assignment, open for changes, with the manuscript locked
+    until the caller commits: editors lock it too, to cancel or close."""
+    _, _, m = await _own(db, assignment_id, user)
+    await db.refresh(m, with_for_update=True)
+    a, rnd, m = await _own(db, assignment_id, user)  # as it is now
     if a.status == S.SUBMITTED.value:
         raise problem(
             409,
@@ -277,18 +279,8 @@ async def submit(db: AsyncSession, assignment_id: uuid.UUID, user: User) -> Revi
     )
     await db.flush()
     settings = await get_journal_settings(db, m.journal_id)
-    editors = (
-        await db.execute(
-            select(User)
-            .join(EditorAssignment, EditorAssignment.user_id == User.id)
-            .where(
-                EditorAssignment.manuscript_id == m.id,
-                EditorAssignment.removed_at.is_(None),
-            )
-        )
-    ).scalars()
     number = f"{settings.short_name.upper()}-{m.number:04d}" if m.number else ""
-    for editor in list(editors):
+    for editor in await editors_to_tell(db, m):
         await notify(
             db,
             type=NotificationType.PEER_REVIEW_REVIEW_SUBMITTED,
@@ -375,18 +367,12 @@ async def reopen_for_replacement(
 
 async def reviews_for_editor(db: AsyncSession, manuscript_id: uuid.UUID, user: User):
     """Every assignment that has a review, with names (staff only, R5)."""
-    from app.editorial_workflow.assignments import visible
+    from app.editorial_workflow.actions import EDITORS, ManuscriptAction, act_on
 
-    m, roles = await visible(db, manuscript_id, user)
-    if RoleEnum.EDITOR_IN_CHIEF not in roles and not await is_handling_editor(
-        db, m, user.id
-    ):
-        raise problem(
-            403,
-            "forbidden",
-            "Forbidden",
-            "Only the handling editor or editor-in-chief can read the reviews",
-        )
+    read = ManuscriptAction(
+        EDITORS, "Only the handling editor or editor-in-chief can read the reviews"
+    )
+    m, _ = await act_on(db, manuscript_id, user, read, lock=False)
     rows = await db.execute(
         select(ReviewRound.number, ReviewAssignment, User, ReviewerAlias.number, Review)
         .join(ReviewAssignment, ReviewAssignment.round_id == ReviewRound.id)

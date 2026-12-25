@@ -18,8 +18,8 @@ from typing import Any
 from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
 from app.publishing import public
-from app.submissions.service import problem
 
 DTD_VERSION = "1.4"
 NAMESPACE = "https://jats.nlm.nih.gov/publishing/1.4/"

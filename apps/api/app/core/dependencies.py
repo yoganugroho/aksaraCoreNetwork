@@ -18,12 +18,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.errors import problem
 from app.core.security import JWTError, decode_access_token, issued_before
 from app.models.journal import Journal
 from app.models.journal_membership import JournalMembership, RoleEnum
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
-from app.submissions.service import problem
 
 limiter = Limiter(key_func=get_remote_address)
 

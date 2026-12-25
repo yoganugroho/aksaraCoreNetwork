@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
+from app.core.errors import problem
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -32,7 +33,6 @@ from app.services.action_tokens import (
     revoke_action_tokens,
 )
 from app.services.notification_service import notify
-from app.submissions.service import problem
 
 # SPEC-identity R2
 PASSWORD_RESET_PURPOSE = "password_reset"

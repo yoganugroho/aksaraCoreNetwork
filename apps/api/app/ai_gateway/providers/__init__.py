@@ -3,13 +3,13 @@ Provider adapters (SPEC-ai-gateway R8). Each adapter builds the exact body it
 sends (so the gateway can hash it for the ledger), calls its provider, and
 returns the text with the token counts the provider reported, or None.
 
-The request shapes and parameters are the ones `_get_ai_response` and
-`_compute_embedding` used, with two defects fixed: OpenAI and OpenRouter
-now send the caller's system prompt, and azure_openai has an adapter.
+The request shapes and parameters are the ones used before the gateway, with
+two defects fixed: OpenAI and OpenRouter now send the caller's system prompt, and azure_openai has an adapter.
 """
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -29,6 +29,8 @@ class ChatResult:
     text: str
     tokens_in: int | None
     tokens_out: int | None
+    # The ledger row of this call; the gateway sets it
+    run_id: uuid.UUID | None = None
 
 
 class Adapter(Protocol):

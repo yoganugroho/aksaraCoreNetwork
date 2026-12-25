@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import CurrentUser, get_platform_roles, get_redis, limiter
+from app.core.errors import problem
 from app.core.security import verify_password
 from app.identity import account
 from app.models.language_pack import LanguagePack
@@ -33,7 +34,6 @@ from app.schemas.auth import (
 from app.schemas.user import MembershipSummary, UserMe, UserRead
 from app.services.auth_service import AuthService
 from app.services.storage_service import StorageService
-from app.submissions.service import problem
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

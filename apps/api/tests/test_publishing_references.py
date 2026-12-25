@@ -268,3 +268,25 @@ async def test_nothing_to_structure(scheduled, client):
     w = scheduled
     await client.put(f"/articles/{w.article_id}", json={"references": []})
     assert (await client.post(_url(w))).status_code == 422
+
+
+async def test_the_drafts_are_linked_to_their_own_run(
+    scheduled, client, db_session, monkeypatch
+):
+    """The same person's second run finishes before the first is looked up."""
+    call = rs._call
+
+    def then_another(fields, prompt):
+        answer = call(fields, prompt)
+        call(fields, prompt)
+        return answer
+
+    monkeypatch.setattr(rs, "_call", then_another)
+    body = (await client.post(_url(scheduled))).json()
+    first = await db_session.scalar(
+        select(AIRun.id)
+        .where(AIRun.assistant == rs.ASSISTANT)
+        .order_by(AIRun.created_at)
+        .limit(1)
+    )
+    assert body["run_id"] == str(first)

@@ -727,6 +727,8 @@
       "noJournal": "No Journal Context",
       "guidelinesNote": "These guidelines are written by the journal's staff.",
       "defaultProvider": "Default AI Provider",
+      "framework": "Domain framework",
+      "noFramework": "No Domain Framework",
       "download": "Download PDF",
       "starting": "Starting…",
       "rereview": "Re-review",

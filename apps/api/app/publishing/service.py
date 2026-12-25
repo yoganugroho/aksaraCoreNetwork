@@ -23,6 +23,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import _platform_and_journal_roles
+from app.core.errors import problem
 from app.editorial_workflow.state import transition
 from app.events import Actor, emit
 from app.files.pdf_anonymize import PdfAnonymizeError, strip_active_content
@@ -52,7 +53,6 @@ from app.publishing.catalog import (
     PUBLISHERS,
 )
 from app.schemas.publishing import ArticleEdit, ArticleIn, IssueIn
-from app.submissions.service import problem
 
 
 def _not_found(what: str) -> HTTPException:

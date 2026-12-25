@@ -98,16 +98,22 @@ def queue_after_commit(db: _Session, outbox_id: uuid.UUID) -> None:
 
 @sa_event.listens_for(Session, "after_commit")
 def _queue_after_commit(session: Session) -> None:
+    if session.in_nested_transaction():
+        return  # a savepoint; the real commit comes later
     from app.workers.event_tasks import deliver_event
 
     for outbox_id in session.info.pop(_PENDING, []):
         try:
             deliver_event.apply_async(args=[outbox_id])
         except Exception:
-            # The row is committed and stays PENDING; the sweep re-queues it.
+            # The rows are committed and stay PENDING; the sweep re-queues them.
+            # Don't try the rest: each try blocks the API for half a second.
             logger.exception("Could not queue event outbox row %s", outbox_id)
+            return
 
 
 @sa_event.listens_for(Session, "after_rollback")
 def _drop_after_rollback(session: Session) -> None:
-    session.info.pop(_PENDING, None)
+    # An undone savepoint keeps the rest; the task skips a row that's gone
+    if not session.in_nested_transaction():
+        session.info.pop(_PENDING, None)

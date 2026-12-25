@@ -16,18 +16,20 @@ from __future__ import annotations
 
 import re
 import uuid
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
 from app.decisions import letters
 from app.decisions.catalog import TYPES
 from app.decisions.events import DECISION_SENT
 from app.editorial_workflow import desk
-from app.editorial_workflow.assignments import visible
-from app.editorial_workflow.state import is_author, is_handling_editor, transition
+from app.editorial_workflow.actions import EDITORS, ManuscriptAction, act_on
+from app.editorial_workflow.state import is_author, transition
 from app.editorial_workflow.transitions import Role
 from app.events import Actor, emit
 from app.files.service import FileService
@@ -45,18 +47,21 @@ from app.notifications.types import NotificationType
 from app.peer_review import invitations
 from app.services.notification_service import notify
 from app.submissions import revision
-from app.submissions.service import problem
 from app.submissions.submit import display_number
 
-
-def _awaiting_decision(m: Manuscript) -> None:
-    if m.editorial_state != EditorialState.AWAITING_DECISION.value:
-        raise problem(
-            409,
-            "invalid-state",
-            "Invalid State",
-            "A decision can only be made while the manuscript awaits one",
-        )
+_DECIDE = ManuscriptAction(
+    EDITORS, "Only the handling editor or editor-in-chief can make a decision"
+)
+EDIT_DRAFT = replace(
+    _DECIDE,
+    states=frozenset({EditorialState.AWAITING_DECISION}),
+    wrong_state="A decision can only be made while the manuscript awaits one",
+)
+_RECOMMEND = replace(
+    EDIT_DRAFT,
+    roles=frozenset({Role.HANDLING_EDITOR}),
+    refusal="Only the handling editor can recommend a decision",
+)
 
 
 async def _latest(db: AsyncSession, m: Manuscript):
@@ -81,15 +86,7 @@ async def _latest(db: AsyncSession, m: Manuscript):
 async def recommend(
     db: AsyncSession, manuscript_id: uuid.UUID, user: User, type_id: str, note: str
 ) -> Decision:
-    m, _ = await visible(db, manuscript_id, user, lock=True)
-    if not await is_handling_editor(db, m, user.id):
-        raise problem(
-            403,
-            "forbidden",
-            "Forbidden",
-            "Only the handling editor can recommend a decision",
-        )
-    _awaiting_decision(m)
+    m, _ = await act_on(db, manuscript_id, user, _RECOMMEND)
     version, round_id = await _latest(db, m)
     now = datetime.now(UTC)
     rec = Decision(
@@ -146,26 +143,6 @@ async def recommend(
 
 def _invalid(field: str, message: str):
     return problem(422, "validation", "Invalid Decision", message, {field: message})
-
-
-async def _deciders(
-    db: AsyncSession, manuscript_id: uuid.UUID, user: User, *, lock: bool = True
-) -> tuple[Manuscript, frozenset[Role]]:
-    """The manuscript and the user's deciding roles on it, or 403."""
-    m, roles = await visible(db, manuscript_id, user, lock=lock)
-    mine = set()
-    if RoleEnum.EDITOR_IN_CHIEF in roles:
-        mine.add(Role.EIC)
-    if await is_handling_editor(db, m, user.id):
-        mine.add(Role.HANDLING_EDITOR)
-    if not mine:
-        raise problem(
-            403,
-            "forbidden",
-            "Forbidden",
-            "Only the handling editor or editor-in-chief can make a decision",
-        )
-    return m, frozenset(mine)
 
 
 def _may_send(type_id: str, mine: frozenset[Role]) -> None:
@@ -291,8 +268,7 @@ async def create_draft(
     db: AsyncSession, manuscript_id: uuid.UUID, user: User, values: dict[str, Any]
 ) -> Decision:
     """`values` holds only the fields the request set."""
-    m, mine = await _deciders(db, manuscript_id, user)
-    _awaiting_decision(m)
+    m, mine = await act_on(db, manuscript_id, user, EDIT_DRAFT)
     type_id = values["type"]
     _may_send(type_id, mine)
     if await open_draft(db, m.id) is not None:
@@ -338,8 +314,7 @@ async def update_draft(
 ) -> Decision:
     """`values` holds only the fields the request set; `letter_text: None`
     renders the template again."""
-    m, mine = await _deciders(db, manuscript_id, user)
-    _awaiting_decision(m)
+    m, mine = await act_on(db, manuscript_id, user, EDIT_DRAFT)
     d = await _draft(db, m, decision_id)
     _may_send(d.type, mine)
     reviews = await _submitted_reviews(db, m)
@@ -370,8 +345,7 @@ async def add_attachment(
     filename: str,
 ) -> File:
     """A DECISION_ATTACHMENT PDF, released to the author when the decision is sent."""
-    m, mine = await _deciders(db, manuscript_id, user)
-    _awaiting_decision(m)
+    m, mine = await act_on(db, manuscript_id, user, EDIT_DRAFT)
     d = await _draft(db, m, decision_id)
     _may_send(d.type, mine)
     f = await FileService(db).add_file(
@@ -404,7 +378,7 @@ async def preview(
 ) -> tuple[Decision, str, list[tuple[str, int]], list[File]]:
     """The draft as the author will get it: subject, letter, the included
     reviews by alias, attachments."""
-    m, _ = await _deciders(db, manuscript_id, user, lock=False)
+    m, _ = await act_on(db, manuscript_id, user, _DECIDE, lock=False)
     d = await _draft(db, m, decision_id)
     settings = await get_journal_settings(db, m.journal_id)
     number = display_number(settings.short_name, m.number) or ""
@@ -485,7 +459,7 @@ async def send(
 ) -> Decision:
     """Freeze the draft, move the state, open the revision and emit the event,
     in one transaction; the notices go out when it commits."""
-    m, mine = await _deciders(db, manuscript_id, user)
+    m, mine = await act_on(db, manuscript_id, user, _DECIDE)
     d = await _draft(db, m, decision_id)  # FOR UPDATE: a second send gets 409
     _may_send(d.type, mine)
     if _names_one(d.letter_text or "", await _reviewer_identities(db, m)):

@@ -2,31 +2,26 @@
 notify(): the one way to send a notification (SPEC-notifications R3).
 
 It renders the templates, adds a notifications row to the caller's session
-and, if the row is emailed, queues the send for after the caller's commit.
-A rollback queues nothing. The caller owns the transaction.
+and, if the row is emailed, queues the send with enqueue(): it goes out after
+the caller's commit, and a rollback sends nothing. The caller owns the
+transaction.
 """
 
-import logging
 import uuid
 from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
 from pydantic import EmailStr, TypeAdapter
-from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.notification import EmailStatus, Notification
 from app.models.user import User
 from app.notifications.types import REGISTRY, NotificationType, render
 from app.repositories.user_repository import UserRepository
+from app.services.task_queue import enqueue
 
-logger = logging.getLogger(__name__)
-
-# session.info key: emails to queue once this session commits
-_PENDING = "notifications.pending_emails"
 _EMAIL = TypeAdapter(EmailStr)
 
 
@@ -84,40 +79,17 @@ async def notify(
     )
     db.add(notification)
     if emailed:
-        db.info.setdefault(_PENDING, []).append(
-            (
-                str(notification.id),
-                {
-                    "to": email,
-                    "subject": sent.subject,
-                    "text": sent.text,
-                    "html": sent.html,
-                },
-            )
+        from app.workers.notification_tasks import send_notification_email
+
+        enqueue(
+            db,
+            send_notification_email,
+            str(notification.id),
+            {
+                "to": email,
+                "subject": sent.subject,
+                "text": sent.text,
+                "html": sent.html,
+            },
         )
     return notification
-
-
-@event.listens_for(Session, "after_commit")
-def _queue_after_commit(session: Session) -> None:
-    from app.workers.notification_tasks import send_notification_email
-
-    for notification_id, email in session.info.pop(_PENDING, []):
-        try:
-            send_notification_email.apply_async(
-                args=[notification_id, email],
-                # Logs and events show the id only, never the body or a token.
-                argsrepr=repr((notification_id,)),
-                kwargsrepr="{}",
-            )
-        except Exception:
-            # The row is committed; failing the caller now would only confuse
-            # it. The row stays PENDING and the id is logged.
-            logger.exception(
-                "Could not queue email for notification %s", notification_id
-            )
-
-
-@event.listens_for(Session, "after_rollback")
-def _drop_after_rollback(session: Session) -> None:
-    session.info.pop(_PENDING, None)

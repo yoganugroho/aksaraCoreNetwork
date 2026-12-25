@@ -80,15 +80,6 @@ def check_lock(root: Path = ROOT) -> list[str]:
     return problems
 
 
-def find_released(text: str, root: Path = ROOT) -> Prompt | None:
-    """The released template whose text this is, if any (for the old call sites)."""
-    for template_id, version in sorted(_lock(root)):
-        prompt = get_prompt(template_id, version, root)
-        if prompt.text == text:
-            return prompt
-    return None
-
-
 @lru_cache
 def get_prompt(
     template_id: str, version: int | None = None, root: Path = ROOT

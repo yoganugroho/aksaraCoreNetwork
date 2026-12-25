@@ -12,8 +12,9 @@ be stripped and checked ends FAILED: nothing is stored or downloadable, and
 an event tells the editors.
 
 The identity strings come from the caller (`submissions` reads the
-contributors); they travel with the task and are never logged or stored,
-except in the excerpts of the scan report that staff read.
+contributors); they travel with the task, encrypted while it waits, and are
+never logged or stored, except in the excerpts of the scan report that staff
+read.
 
 Reviewer attachments (F7) go through the same task: every REVIEW_ATTACHMENT
 upload gets a derived copy, stripped and checked but not scanned, in both
@@ -25,30 +26,27 @@ from __future__ import annotations
 
 import hashlib
 import io
-import logging
 import uuid
 from dataclasses import asdict
 from datetime import UTC, datetime
 
 from fastapi import status
-from sqlalchemy import event as sa_event
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from app.core.errors import problem
 from app.events import Actor, emit
 from app.files.events import REVIEW_COPY_CONFIRMED, REVIEW_COPY_FAILED
 from app.files.identity_scan import Identity, scan_pdf
 from app.files.pdf_anonymize import PdfAnonymizeError, check_pdf, strip_pdf
-from app.files.service import _problem, storage_key
+from app.files.service import storage_key
 from app.files.types import PDF
 from app.models.file import AnonStatus, File, FileStage
 from app.models.journal import BlindMode
 from app.models.manuscript import Manuscript
 from app.services.storage_service import StorageService
-
-logger = logging.getLogger(__name__)
-
+from app.services.task_queue import enqueue
 
 # What a review copy can be made from: the manuscript, or a PDF supplement.
 _SOURCE_STAGES = frozenset({FileStage.SUBMISSION, FileStage.SUPPLEMENT})
@@ -59,8 +57,13 @@ _WARNINGS = frozenset({AnonStatus.HITS, AnonStatus.NOT_SCANNED})
 # The neutral name a reviewer's stripped attachment is listed under
 ATTACHMENT_COPY_NAME = "review-attachment.pdf"
 
-# session.info key: (file id, identity pairs or None) to queue after commit
-_PENDING = "files.pending_review_copies"
+
+def _queue(
+    db: AsyncSession, copy_id: uuid.UUID, identities: list[list[str]] | None
+) -> None:
+    from app.workers.file_tasks import process_review_copy
+
+    enqueue(db, process_review_copy, str(copy_id), identities)
 
 
 def is_releasable(file: File) -> bool:
@@ -84,7 +87,7 @@ async def create_review_copy(
     if source.stage not in _SOURCE_STAGES:
         raise ValueError(f"no review copy is made from a {source.stage.value} file")
     if source.media_type != PDF:
-        raise _problem(
+        raise problem(
             status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             "unsupported-file",
             "Unsupported File Type",
@@ -113,9 +116,7 @@ async def create_review_copy(
     else:
         copy.storage_key = storage_key(manuscript, copy_id, "")
         copy.anon_status = AnonStatus.PENDING
-        db.info.setdefault(_PENDING, []).append(
-            (str(copy_id), [[i.kind, i.value] for i in identities])
-        )
+        _queue(db, copy_id, [[i.kind, i.value] for i in identities])
     db.add(copy)
     await db.flush()
     return copy
@@ -140,7 +141,7 @@ async def create_attachment_copy(db: AsyncSession, attachment: File) -> File:
     )
     db.add(copy)
     # None: strip and check only; there are no author strings to look for.
-    db.info.setdefault(_PENDING, []).append((str(copy_id), None))
+    _queue(db, copy_id, None)
     await db.flush()
     return copy
 
@@ -156,28 +157,6 @@ async def author_copy_of(db: AsyncSession, attachment: File) -> File | None:
         )
     )
     return rows.scalars().first()
-
-
-@sa_event.listens_for(Session, "after_commit")
-def _queue_after_commit(session: Session) -> None:
-    from app.workers.file_tasks import process_review_copy
-
-    for file_id, identities in session.info.pop(_PENDING, []):
-        try:
-            process_review_copy.apply_async(
-                args=[file_id, identities],
-                # Logs show the file id only, never the identity strings.
-                argsrepr=repr((file_id,)),
-                kwargsrepr="{}",
-            )
-        except Exception:
-            # The row is committed and stays PENDING, which staff can see.
-            logger.exception("Could not queue review copy %s", file_id)
-
-
-@sa_event.listens_for(Session, "after_rollback")
-def _drop_after_rollback(session: Session) -> None:
-    session.info.pop(_PENDING, None)
 
 
 def process_review_copy(
@@ -238,7 +217,7 @@ async def confirm_review_copy(
     if copy.confirmed_at is not None:
         return copy
     if copy.anon_status not in _CONFIRMABLE:
-        raise _problem(
+        raise problem(
             status.HTTP_409_CONFLICT,
             "conflict",
             "Review Copy Not Confirmable",
@@ -251,7 +230,7 @@ async def confirm_review_copy(
             }.get(copy.anon_status, "This review copy can't be confirmed."),
         )
     if copy.anon_status in _WARNINGS and not acknowledge_warnings:
-        raise _problem(
+        raise problem(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "review-copy-warnings",
             "Warnings Not Acknowledged",

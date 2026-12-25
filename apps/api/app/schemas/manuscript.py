@@ -106,3 +106,8 @@ class StartReviewRequest(BaseModel):
         default=None,
         description="Optional journal ID to include journal scope and guidelines as context",
     )
+    framework_id: uuid.UUID | None = Field(
+        default=None,
+        description="Optional domain framework of yours, for the Domain Expert agent. "
+        "Personal manuscripts only",
+    )

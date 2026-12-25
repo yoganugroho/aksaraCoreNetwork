@@ -23,12 +23,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import CurrentUser, JournalAccess, require_journal_role
+from app.core.errors import problem
 from app.indexing import doi_links
 from app.indexing.deposit_events import latest_attempt, queue_after_commit
 from app.models.deposit_attempt import DepositAttempt
 from app.models.journal_membership import RoleEnum
 from app.publishing import service as publishing
-from app.submissions.service import problem
 
 router = APIRouter(tags=["indexing"])
 

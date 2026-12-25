@@ -111,11 +111,11 @@ async def upload_kb_document(
     """
     from sqlalchemy import select
 
+    from app.ai_gateway.keys import default_model
     from app.models.ai_provider_config import AIProviderConfig
     from app.models.reviewer_knowledge_base import ReviewerKB
     from app.services.ai_provider_service import AIProviderService
     from app.services.kb_ingestion import extract_text, ingest_document
-    from app.workers.ai_tasks import _default_model
 
     # Validate extension
     filename = file.filename or "document.pdf"
@@ -151,7 +151,7 @@ async def upload_kb_document(
         ai_service = AIProviderService()
         api_key = ai_service.decrypt_key(config.encrypted_api_key)
         provider = config.provider
-        model = config.preferred_model or _default_model(provider)
+        model = config.preferred_model or default_model(provider)
         base_url = config.base_url
 
     # Create KB record
@@ -177,13 +177,13 @@ async def upload_kb_document(
     # one's connection back. Text is extracted here because PyMuPDF is not
     # thread-safe.
     from app.ai_gateway import gateway
+    from app.core.database import sync_session
     from app.models.ai_run import Audience
     from app.models.domain_event import ActorType
-    from app.workers.ai_tasks import _get_sync_session
 
     await db.close()
     text = extract_text(file_bytes, filename)
-    sync_db = _get_sync_session()
+    sync_db = sync_session()
     # Ingestion runs inside this request, so the route sets the gateway
     # context itself (SPEC-ai-gateway R1): the embeddings are the user's.
     try:

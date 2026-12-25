@@ -18,9 +18,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
+from app.core.errors import problem
 from app.models.ojs_import import ImportRun
 from app.models.user import User
-from app.submissions.service import problem
+from app.services.task_queue import enqueue
 
 MAX_UPLOAD = 1024 * 1024 * 1024  # 1 GB (R1); bigger exports use the CLI
 
@@ -58,14 +59,23 @@ def _base_url(value: str | None) -> str | None:
     return value
 
 
+def queue_dry_run(db: AsyncSession, run_id: uuid.UUID) -> None:
+    from app.workers.import_tasks import dry_run
+
+    enqueue(db, dry_run, str(run_id))
+
+
 async def start(
     db: AsyncSession,
     journal_id: uuid.UUID,
     user: User,
     path: Path,
     ojs_base_url: str | None = None,
+    *,
+    queue: bool = False,
 ) -> ImportRun:
-    """Stores the export and creates its run in PARSING. Commits."""
+    """Stores the export and creates its run in PARSING. Commits. `queue` the
+    dry run too, for the worker; the command line runs it itself."""
     from app.ojs_import.fills import carried
     from app.services.storage_service import StorageService
 
@@ -83,6 +93,8 @@ async def start(
         fills=await carried(db, journal_id),
     )
     db.add(run)
+    if queue:
+        queue_dry_run(db, run_id)
     await db.commit()
     await db.refresh(run)
     return run

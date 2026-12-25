@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import JournalAccess
+from app.core.errors import problem
 from app.core.permissions import STAFF_ROLES, can_manage_role
 from app.demo.guards import demo_protected, is_demo_user
 from app.events import Actor, emit
@@ -25,7 +26,6 @@ from app.models.journal_membership import JournalMembership, RoleEnum
 from app.repositories.membership_repository import MembershipRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.membership import MembershipResponse, StaffUser
-from app.submissions.service import problem
 
 
 def _to_response(membership: JournalMembership, user=None) -> MembershipResponse:

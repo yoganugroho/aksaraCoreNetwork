@@ -23,8 +23,8 @@ from pathlib import Path
 
 import pytest
 
+from app.ai_review.metadata import JOURNAL_PROMPT, extract
 from app.submissions.suggestions import parse_suggestions
-from app.workers import ai_tasks
 from evals.harness import eval_context, load_pass_marks, provider_for, report
 
 pytestmark = pytest.mark.eval
@@ -40,14 +40,7 @@ def _run_case(case: Path, key) -> dict:
         provider_for(key, HERE / "recorded", case.name),
         eval_context("METADATA_EXTRACTION"),
     ):
-        answer, _, _ = ai_tasks._get_ai_response(
-            prompt=f"Extract metadata from the following manuscript text:\n\n{text}",
-            provider=key.provider,
-            model=key.model,
-            api_key=key.api_key,
-            base_url=key.base_url,
-            system_prompt=ai_tasks.JOURNAL_METADATA_PROMPT,
-        )
+        answer = extract(key, JOURNAL_PROMPT, text).text
     parsed = parse_suggestions(answer)
     names = [c["display_name"] for c in parsed["contributors"]]
     ids = [x for c in parsed["contributors"] for x in (c["email"], c["orcid_id"]) if x]

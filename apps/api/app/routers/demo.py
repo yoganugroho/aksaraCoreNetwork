@@ -18,11 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import get_redis, limiter
+from app.core.errors import problem
 from app.demo.accounts import ACCOUNTS, SAMPLE_JOURNAL_SHORT_NAME, DemoRole
 from app.repositories.user_repository import UserRepository
 from app.routers.auth import _set_auth_cookies
 from app.services.auth_service import AuthService
-from app.submissions.service import problem
 
 
 def _enabled() -> None:

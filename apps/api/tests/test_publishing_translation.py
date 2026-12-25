@@ -256,3 +256,24 @@ async def test_the_flags_travel_from_the_snapshot_to_the_article(
     assert (t.machine_translated, t.approved_at is not None) == (True, True)
     en = await _text(db_session, ArticleText, uuid.UUID(article["id"]), "en")
     assert en.machine_translated is False
+
+
+async def test_a_translation_is_linked_to_its_own_run(
+    scheduled, client, db_session, monkeypatch
+):
+    """The same person's second run finishes before the first is looked up."""
+    call = tr._call
+
+    def then_another(fields, prompt):
+        answer = call(fields, prompt)
+        call(fields, prompt)
+        return answer
+
+    monkeypatch.setattr(tr, "_call", then_another)
+    r = await client.post(
+        f"/articles/{scheduled.article_id}/translations", json={"language": "id"}
+    )
+    assert r.status_code == 200, r.text
+    own, _ = await _runs(db_session)
+    t = await _text(db_session, ArticleText, scheduled.article_id, "id")
+    assert t.ai_run_id == own.id

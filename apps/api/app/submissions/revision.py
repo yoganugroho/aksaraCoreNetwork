@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import problem
 from app.editorial_workflow.transitions import BEFORE_ACCEPTANCE
 from app.events import Actor, emit
 from app.files.service import FileService
@@ -36,7 +37,7 @@ async def open_revision(
     """Version n+1 as a draft. The caller commits, with its own state move."""
     current = await service.current_version(db, m)
     if current.submitted_at is None:
-        raise service.problem(
+        raise problem(
             409,
             "revision-open",
             "Revision Already Open",
@@ -60,7 +61,7 @@ async def put_response_to_reviewers(
 ) -> str | None:
     m, version, _ = await service.editable(db, manuscript_id, user)
     if version.number == 1:
-        raise service.problem(
+        raise problem(
             422,
             "validation",
             "Invalid Submission",
@@ -69,7 +70,7 @@ async def put_response_to_reviewers(
         )
     text = (text or "").strip() or None
     if text and len(text) > RESPONSE_TO_REVIEWERS_MAX:
-        raise service.problem(
+        raise problem(
             422,
             "validation",
             "Invalid Submission",
@@ -89,10 +90,10 @@ async def put_response_to_reviewers(
 async def withdraw(
     db: AsyncSession, manuscript_id: uuid.UUID, user: User, reason: str
 ) -> Manuscript:
-    m = await service.own_manuscript(db, manuscript_id, user)
+    m = await service.own_manuscript(db, manuscript_id, user, lock=True)
     reason = reason.strip()
     if not reason:
-        raise service.problem(
+        raise problem(
             422,
             "validation",
             "Invalid Submission",
@@ -100,7 +101,7 @@ async def withdraw(
             {"reason": "Say why you are withdrawing"},
         )
     if EditorialState(m.editorial_state) not in BEFORE_ACCEPTANCE:
-        raise service.problem(
+        raise problem(
             409,
             "invalid-transition",
             "Invalid Transition",

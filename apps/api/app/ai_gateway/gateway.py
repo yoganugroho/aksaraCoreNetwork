@@ -280,7 +280,7 @@ def run(
 
     tokens_in = result.tokens_in if is_chat else None
     tokens_out = result.tokens_out if is_chat else None
-    ledger.record(
+    run_id = ledger.record(
         **row,
         status=AIRunStatus.SUCCEEDED,
         tokens_in=tokens_in,
@@ -289,7 +289,7 @@ def run(
         latency_ms=_ms(started),
         output=result.text if is_chat else None,
     )
-    return result
+    return replace(result, run_id=run_id) if is_chat else result
 
 
 def _ms(started: float) -> int:

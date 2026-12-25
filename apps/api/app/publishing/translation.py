@@ -29,17 +29,17 @@ from starlette.concurrency import run_in_threadpool
 from app.ai_gateway import gateway
 from app.ai_gateway.ledger import record_disposition
 from app.ai_gateway.prompts import get_prompt
-from app.ai_gateway.providers import ChatRequest
+from app.ai_gateway.providers import ChatRequest, ChatResult
+from app.core.errors import problem
 from app.journal_setup.catalog import LANGUAGES
 from app.journal_setup.service import get_journal_settings
-from app.models.ai_run import AIRun, AIRunStatus, Audience, Disposition
+from app.models.ai_run import AIRun, Audience, Disposition
 from app.models.domain_event import ActorType
 from app.models.manuscript_text import ManuscriptText
 from app.models.publishing import Article, ArticleText
 from app.models.user import User
 from app.publishing import service
 from app.submissions import service as submissions
-from app.submissions.service import problem
 
 ASSISTANT = "ABSTRACT_TRANSLATION"
 TEMPLATE_ID = "abstract_translation.system"
@@ -103,7 +103,7 @@ def disposition_of(drafted: dict[str, Any], kept: dict[str, Any]) -> Disposition
 # ── The call ──────────────────────────────────────────────────────────────
 
 
-def _call(fields: dict[str, Any], prompt: str) -> str:
+def _call(fields: dict[str, Any], prompt: str) -> ChatResult:
     template = get_prompt(TEMPLATE_ID)
     with gateway.context(**fields):
         return gateway.run(
@@ -114,23 +114,7 @@ def _call(fields: dict[str, Any], prompt: str) -> str:
                 template_id=template.id,
             ),
             template=template,
-        ).text
-
-
-async def _latest_run(db: AsyncSession, journal_id: uuid.UUID, user: User) -> AIRun:
-    """The run just made: the gateway records it on its own session."""
-    return await db.scalar(
-        select(AIRun)
-        .where(
-            AIRun.journal_id == journal_id,
-            AIRun.assistant == ASSISTANT,
-            AIRun.requester_id == user.id,
-            AIRun.status == AIRunStatus.SUCCEEDED,
         )
-        .order_by(AIRun.created_at.desc())
-        .limit(1)
-        .execution_options(populate_existing=True)
-    )
 
 
 def _check_language(language: str, primary: str | None, others: list[str]) -> None:
@@ -173,13 +157,12 @@ async def _translate(
     answer = await run_in_threadpool(
         _call, fields, build_prompt(source, source_language, target_language)
     )
-    run = await _latest_run(db, fields["journal_id"], user)
+    run = await db.get(AIRun, answer.run_id)
     try:
-        return parse_answer(answer), run
+        return parse_answer(answer.text), run
     except UnreadableAnswerError as exc:
-        if run is not None:
-            await record_disposition(db, run.id, Disposition.DISCARDED, by=user.id)
-            await db.commit()
+        await record_disposition(db, run.id, Disposition.DISCARDED, by=user.id)
+        await db.commit()
         raise problem(
             502,
             "unreadable-translation",
