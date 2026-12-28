@@ -147,10 +147,19 @@ def test_tunnel_reaches_web_and_api_by_container_name(prod):
     """cloudflared sits on dokploy-network and dials http://aksara_web:3000
     and http://aksara_api:8000. Those names live in Cloudflare's dashboard,
     so renaming a container breaks the tunnel without any error here."""
-    assert prod["web"]["container_name"] == "aksara_web"
-    assert prod["api"]["container_name"] == "aksara_api"
+    assert prod["web"]["container_name"] == "${STACK_NAME:-aksara}_web"
+    assert prod["api"]["container_name"] == "${STACK_NAME:-aksara}_api"
     for svc in ("web", "api"):
         assert "dokploy-network" in prod[svc]["networks"], svc
+
+
+def test_stack_name_separates_two_deploys_on_one_host(prod):
+    """A second stack needs its own container names and its own internal
+    network: on a shared one, "postgres" could be the other site's database."""
+    top = yaml.safe_load((REPO_ROOT / "docker-compose.prod.yml").read_text())
+    assert top["networks"]["default"]["name"] == "${STACK_NAME:-aksara}_default"
+    url = prod["web"]["environment"]["API_INTERNAL_URL"]
+    assert url == "http://${STACK_NAME:-aksara}_api:8000"
 
 
 def test_no_traefik_labels_behind_the_tunnel(prod):

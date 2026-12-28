@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { decide, hostnameOf } from '../src/lib/site-host.ts';
+import { decide, hostnameOf, siteName } from '../src/lib/site-host.ts';
 
 const APP = 'https://journals.example.org';
 
@@ -11,6 +11,11 @@ test('reads the hostname from Host / X-Forwarded-Host', () => {
   assert.equal(hostnameOf('a.example.org, proxy.internal'), 'a.example.org');
   assert.equal(hostnameOf('[::1]:3000'), '[::1]');
   assert.equal(hostnameOf(null), '');
+});
+
+test("pages are titled with the platform's own domain", () => {
+  assert.equal(siteName(APP), 'journals.example.org');
+  for (const unset of [undefined, '', 'not a url']) assert.equal(siteName(unset), 'Aksara Core Network');
 });
 
 test('the platform host and localhost are left alone', () => {

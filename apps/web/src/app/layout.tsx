@@ -3,6 +3,7 @@ import './globals.css';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 import { SHARED, pick } from '@/i18n/areas';
+import { siteName } from '@/lib/site-host';
 import { AuthProvider } from '@/contexts/AuthContext';
 import TimeZoneSync from '@/components/i18n/TimeZoneSync';
 import { Newsreader, Inter } from 'next/font/google';
@@ -19,13 +20,15 @@ const inter = Inter({
   display: 'swap',
 });
 
+const site = siteName(process.env.NEXT_PUBLIC_APP_URL);
+
 export const metadata: Metadata = {
-  title: 'Aksara Core Network — AI-Native Journal Management',
+  title: site,
   description:
     'The open-source, AI-powered journal management system by Aksara. Upload manuscripts, get instant AI peer reviews, manage editorial workflows.',
   keywords: ['journal management', 'peer review', 'AI reviewer', 'academic publishing', 'OJS alternative', 'Aksara', 'Aksara Core Network'],
   openGraph: {
-    title: 'Aksara Core Network',
+    title: site,
     description: 'AI-Native Open-Source Journal Management System',
     type: 'website',
   },

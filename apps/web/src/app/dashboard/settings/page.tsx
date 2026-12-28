@@ -72,6 +72,7 @@ function OrcidRow() {
 export default function SettingsPage() {
   const { user } = useAuth();
   const t = useTranslations('settings');
+  const [packChanges, setPackChanges] = useState(0);
 
   return (
     <div className="page-narrow">
@@ -104,8 +105,9 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <LanguageCard />
-      {isSuperAdmin(user) && <LanguagePacksCard />}
+      {/* A new key loads the language list again */}
+      <LanguageCard key={packChanges} />
+      {isSuperAdmin(user) && <LanguagePacksCard onChange={() => setPackChanges((n) => n + 1)} />}
       {isSuperAdmin(user) && <TestEmailCard />}
       {isSuperAdmin(user) && <PoolSettingsCard />}
       {isSuperAdmin(user) && <PublisherSettingsCard />}

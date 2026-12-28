@@ -14,7 +14,9 @@
 # Routing: either Dokploy's Domains tab (Traefik), or a Cloudflare tunnel
 # (cloudflared, on dokploy-network) that dials the containers by name:
 # DOMAIN -> http://aksara_web:3000, API_DOMAIN -> http://aksara_api:8000.
-# Keep these container names: tunnels point at them. Use a single-level
+# Keep these container names: tunnels point at them. A second stack on the same
+# host sets STACK_NAME (default aksara), which renames the two containers and the
+# internal network. Use a single-level
 # API_DOMAIN (acnetwork-api.example.org, not api.acnetwork.example.org):
 # Cloudflare's free certificate covers one level below the zone.
 
@@ -146,7 +148,7 @@ services:
     build:
       context: ./apps/api
       dockerfile: Dockerfile
-    container_name: aksara_api
+    container_name: ${STACK_NAME:-aksara}_api
     restart: always
     networks:
       - default
@@ -222,19 +224,19 @@ services:
         NEXT_PUBLIC_STORAGE_URL: ${STORAGE_ENDPOINT}
         # Journal custom domains link back here (SPEC-journal-setup R10)
         NEXT_PUBLIC_APP_URL: https://${DOMAIN:?DOMAIN must be set}
-    container_name: aksara_web
+    container_name: ${STACK_NAME:-aksara}_web
     restart: always
     environment:
       # Server-side calls go straight to the API container. By container name:
       # on dokploy-network, "api" could also be another app's service.
-      API_INTERNAL_URL: http://aksara_api:8000
+      API_INTERNAL_URL: http://${STACK_NAME:-aksara}_api:8000
     networks:
       - default
       - dokploy-network
 
 networks:
   default:
-    name: aksara_default
+    name: ${STACK_NAME:-aksara}_default
   dokploy-network:
     external: true
 

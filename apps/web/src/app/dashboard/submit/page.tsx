@@ -2,10 +2,11 @@ import PageHeader from '@/components/PageHeader';
 import JournalSubmitStart from '@/components/submission/JournalSubmitStart';
 import JournalPicker from '@/components/submission/JournalPicker';
 import { getTranslations } from 'next-intl/server';
+import { siteName } from '@/lib/site-host';
 
 export async function generateMetadata() {
   const t = await getTranslations('meta');
-  return { title: t('submit') };
+  return { title: t('submit', { site: siteName(process.env.NEXT_PUBLIC_APP_URL) }) };
 }
 
 export default async function SubmitPage({

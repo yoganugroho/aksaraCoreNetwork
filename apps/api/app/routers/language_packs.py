@@ -4,7 +4,7 @@ Language packs for the web interface (tasks/web-i18n L3).
     POST   /admin/language-packs           the pack file as the JSON body (super admin)
     GET    /admin/language-packs           installed packs, with who and when (super admin)
     DELETE /admin/language-packs/{locale}  (super admin; English can't be removed)
-    GET    /i18n/packs                     installed packs (public)
+    GET    /i18n/packs                     installed packs (public, never reused from a cache)
     GET    /i18n/packs/{locale}            one pack's messages (public, cacheable)
 """
 
@@ -109,7 +109,8 @@ async def remove_pack(
 async def list_packs(
     response: Response, db: AsyncSession = Depends(get_db)
 ) -> list[dict]:
-    response.headers["Cache-Control"] = CACHE
+    # A cached list would hide a pack that was just installed
+    response.headers["Cache-Control"] = "no-cache"
     return [_summary(r) for r in await service.installed(db)]
 
 

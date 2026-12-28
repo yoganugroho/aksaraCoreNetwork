@@ -2,7 +2,7 @@
   "format": 1,
   "locale": "id",
   "name": "Bahasa Indonesia",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "for_app": "1.1.x",
   "messages": {
     "auth": {
@@ -644,8 +644,8 @@
       "translate": "Terjemahkan ke {language} dengan AI"
     },
     "meta": {
-      "submission": "Naskah masuk · Aksara Core Network",
-      "submit": "Kirim naskah · Aksara Core Network"
+      "submission": "Naskah masuk · {site}",
+      "submit": "Kirim naskah · {site}"
     },
     "manuscripts": {
       "wizard": {

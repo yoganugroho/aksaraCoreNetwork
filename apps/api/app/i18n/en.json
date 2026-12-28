@@ -638,8 +638,8 @@
     "translate": "Translate into {language} with AI"
   },
   "meta": {
-    "submission": "Submission · Aksara Core Network",
-    "submit": "Submit a manuscript · Aksara Core Network"
+    "submission": "Submission · {site}",
+    "submit": "Submit a manuscript · {site}"
   },
   "manuscripts": {
     "wizard": {

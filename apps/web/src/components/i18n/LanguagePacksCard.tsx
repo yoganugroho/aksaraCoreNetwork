@@ -6,8 +6,9 @@ import { i18nApi, type InstallResult, type InstalledPack } from '@/lib/i18n-api'
 
 type Problem = { field: string; message: string };
 
-/** Installed language packs, for a super admin: install from a file, remove (tasks/web-i18n L4). */
-export default function LanguagePacksCard() {
+/** Installed language packs, for a super admin: install from a file, remove (tasks/web-i18n L4).
+ * `onChange` runs after either, so the language choice can follow. */
+export default function LanguagePacksCard({ onChange }: { onChange: () => void }) {
   const t = useTranslations('settings.packs');
   const format = useFormatter();
   const [packs, setPacks] = useState<InstalledPack[]>([]);
@@ -36,6 +37,7 @@ export default function LanguagePacksCard() {
     setError('');
     try {
       setResult((await i18nApi.install(await file.text())).data);
+      onChange();
       await load();
     } catch (err) {
       const r = (err as { response?: { status?: number; data?: { detail?: { errors?: Problem[]; detail?: string } } } })
@@ -53,6 +55,7 @@ export default function LanguagePacksCard() {
     setError('');
     try {
       await i18nApi.remove(locale);
+      onChange();
       await load();
     } catch {
       setError(t('removeFailed'));

@@ -75,8 +75,10 @@ async def test_install_and_serve(client, world, admin, db_session):
     listed = await client.get("/i18n/packs")
     assert listed.status_code == 200
     assert [p["locale"] for p in listed.json()] == ["id"]
-    assert listed.headers["cache-control"] == "public, max-age=300"
+    # Never reused unasked: a stale list hides a pack just installed
+    assert listed.headers["cache-control"] == "no-cache"
     one = await client.get("/i18n/packs/id")
+    assert one.headers["cache-control"] == "public, max-age=300"
     assert one.json()["messages"] == PACK["messages"]
     assert (await client.get("/i18n/packs/fr")).status_code == 404
     world.current = admin

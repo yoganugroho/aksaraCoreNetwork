@@ -19,6 +19,11 @@ export function hostnameOf(header: string | null): string {
   return first.startsWith('[') ? first.slice(0, first.indexOf(']') + 1) : first.split(':')[0];
 }
 
+/** What browser tabs call this install: the domain of its own address (NEXT_PUBLIC_APP_URL). */
+export function siteName(appUrl: string | undefined): string {
+  return appUrl && URL.canParse(appUrl) ? new URL(appUrl).hostname : 'Aksara Core Network';
+}
+
 /**
  * appUrl is the platform's own address (NEXT_PUBLIC_APP_URL). Without it the
  * platform host is unknown, so only *.localhost is treated as a journal host:

@@ -121,6 +121,16 @@ Run `cloudflared` as a Dokploy service on `dokploy-network`, then add three **Pu
 
 `<app name>` is the service's App Name in Dokploy (for example `aksaracorenetwork-app-zfu6gs`). Don't add Domains in Dokploy for these hostnames: Cloudflare ends TLS, and the tunnel talks plain HTTP to the containers.
 
+## A second copy on the same server
+
+One server can run more than one stack. Give each further one its own name in its Environment tab, before its first deploy:
+
+```bash
+STACK_NAME=aksara2
+```
+
+Its containers are then `aksara2_web` and `aksara2_api` and its internal network `aksara2_default`. Use those names in the tunnel routes and in the `docker exec` commands of this guide. It also needs its own three hostnames and newly generated secrets. The first stack needs no `STACK_NAME`.
+
 ## 4. Deploy
 
 Press **Deploy**. The first build takes several minutes. When it's done, the **Logs** or `docker ps` show:
@@ -186,7 +196,7 @@ If you change `DOMAIN`, `API_DOMAIN` or `STORAGE_DOMAIN`, redeploy: the web imag
 | The site returns `404 page not found` (plain text) | That is Traefik's 404: Cloudflare sends the hostname to the server's IP instead of into the tunnel. In Cloudflare DNS the three hostnames must be `CNAME` records to `<tunnel id>.cfargotunnel.com` (proxied), not `A` records. Delete any `A` record and re-save the tunnel's public hostname, which creates the CNAME. |
 | Deploy fails with `network dokploy-network ... not found` | Dokploy isn't installed on this host. Use the [self-hosting guide](self-hosting.md). |
 | `migrate` exits with an error and nothing else starts | Read its logs (`docker logs <app name>-migrate-1`). Usually `DATABASE_URL_SYNC` is wrong: host must be `postgres`, port `5432`, and user/password/database must match `POSTGRES_*`. |
-| `Conflict. The container name "/aksara_api" is already in use` | Another Aksara deploy runs on this host. The container names are fixed for the tunnel, so only one Aksara stack per host. |
+| `Conflict. The container name "/aksara_api" is already in use` | Another Aksara deploy on this host uses the same names. Set a different `STACK_NAME` for this one ([A second copy on the same server](#a-second-copy-on-the-same-server)). |
 | Sign-in works but sends you back to the sign-in page | Web and API hostnames aren't under the same parent domain, or the site was opened over `http`. |
 | CORS errors in the browser console | `DOMAIN` doesn't match the address in the browser. Fix it and redeploy. |
 | The PDF preview is blank, or uploads fail | `STORAGE_ENDPOINT` isn't `https://<STORAGE_DOMAIN>`, the files hostname isn't routed to `seaweedfs:8333`, or `STORAGE_INTERNAL_ENDPOINT` isn't `http://aksara-storage:8333` (leave it empty for an external S3 store). |

@@ -13,7 +13,7 @@ import { getDemoStatus, getPublisher } from '@/lib/server-api';
 
 export async function generateMetadata(): Promise<Metadata> {
   const [demo, publisher] = await Promise.all([getDemoStatus(), getPublisher()]);
-  // The root layout's Aksara title, unless the publisher portal is the home page
+  // The root layout's title, unless the publisher portal is the home page
   return !demo.enabled && publisher?.home_page === 'PORTAL' ? portalMetadata() : {};
 }
 
