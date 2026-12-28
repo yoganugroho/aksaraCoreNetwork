@@ -69,6 +69,7 @@ SMTP_USERNAME=aksara@example.org
 SMTP_PASSWORD=your-smtp-password
 SMTP_SECURITY=starttls        # port 465 uses: ssl
 MAIL_FROM=noreply@example.org
+MAIL_FROM_NAME=Example Press   # sender name, also used in email subjects and text
 ```
 
 Apply it and send a test:

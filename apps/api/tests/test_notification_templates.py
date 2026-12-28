@@ -47,6 +47,15 @@ def test_html_escapes_context_values():
     assert "<script>alert(1)</script>" in out.text
 
 
+def test_emails_carry_the_sender_name(monkeypatch):
+    monkeypatch.setattr(types.settings, "mail_from_name", "Example Press")
+    spec = REGISTRY[NotificationType.SYSTEM_TEST_EMAIL]
+    out = render(NotificationType.SYSTEM_TEST_EMAIL, spec.example_context)
+    for part in (out.subject, out.text, out.html):
+        assert "Example Press" in part
+        assert "Aksara Core Network" not in part
+
+
 def test_footer_says_why_the_email_was_sent():
     spec = REGISTRY[NotificationType.SYSTEM_TEST_EMAIL]
     out = render(NotificationType.SYSTEM_TEST_EMAIL, spec.example_context)

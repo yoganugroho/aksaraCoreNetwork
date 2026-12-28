@@ -14,6 +14,7 @@ The project uses one version for the whole repository (API and web).
 
 ### Changed
 
+- Emails now use your `MAIL_FROM_NAME` in their subjects and text, not only as the sender's name. Before, they always said "Aksara Core Network".
 - A journal's home page and the publisher portal no longer show the name twice at the top. Without a logo, the header now shows a small letter mark, and the name appears once, below it. Other journal pages keep the name in the header.
 - The logo and cover photo settings, for journals and for the publisher portal, now say which size works best: 800 × 200 px (4:1) for a logo and 2400 × 800 px (3:1) for a cover.
 - Browser tabs now show your install's own domain (`DOMAIN`), such as `journals.example.org`, instead of "Aksara Core Network — AI-Native Journal Management". Shared links use it too. Journal pages and the publisher portal keep their own names.

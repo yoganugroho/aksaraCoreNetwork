@@ -361,7 +361,7 @@ def render(
 ) -> RenderedEmail:
     """Render subject, text and HTML. redact_links=True gives the stored copy."""
     ctx = {
-        "site_name": "Aksara Core Network",
+        "site_name": settings.mail_from_name,
         "public_web_url": settings.public_web_url,
     }
     ctx.update(context)
