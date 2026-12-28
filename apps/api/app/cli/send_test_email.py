@@ -85,7 +85,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"SENT to {args.email}")
         return 0
     if status == EmailStatus.SKIPPED:
-        print("SKIPPED: SMTP is not configured (set SMTP_HOST and MAIL_FROM)")
+        print(
+            "SKIPPED: SMTP is not configured "
+            "(save it under Settings, or set SMTP_HOST and MAIL_FROM)"
+        )
     elif status == EmailStatus.FAILED:
         print(f"FAILED: {error}")
     else:

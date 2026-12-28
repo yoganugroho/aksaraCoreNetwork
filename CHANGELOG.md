@@ -7,6 +7,7 @@ The project uses one version for the whole repository (API and web).
 
 ### Added
 
+- Site admins can set the mail server in the app, under Settings → Email delivery, without editing the environment or redeploying. The password is stored encrypted and never shown again. The `SMTP_*` and `MAIL_FROM*` variables keep working until something is saved there. On a public demo the form is locked.
 - One server can now run more than one copy of the platform: give each further Dokploy stack its own `STACK_NAME`, which renames its web and API containers and its internal network. Existing installs need no change.
 - Domain frameworks now do something. When you start an AI review of your own manuscript you can pick one of your frameworks, and the Domain Expert agent checks the paper against its criteria. Before, frameworks could be written but no review ever used them.
 - The publisher portal can have a cover photo behind the publisher's name, like the Cover template on journal sites. Upload one under Settings → Publisher portal: landscape PNG, JPEG or WebP, up to 5 MB. Without one the portal looks the same as before.
@@ -23,7 +24,7 @@ The project uses one version for the whole repository (API and web).
 - The reviewer pool screens, API error messages, and Bahasa Indonesia language pack now call the reviewer network "Aksara Review" instead of "ARN". Keys (starting with `arnk_`), webhook headers, and environment variables keep their existing names.
 - Subtle motion and transitions across the web app: press feedback on buttons, staggered reveals on dashboard lists, demo role cards, and landing page grids, pop-in animation on the notification menu, trigger-anchored confirmation dialogs, and smoother sidebar and progress bar transitions. All motion turns off when `prefers-reduced-motion` is set.
 - A public demo can now run with the reviewer pool on. The sample journal's connection to the reviewer network comes from three new settings (`DEMO_ARN_BASE_URL`, `DEMO_ARN_KEY`, `DEMO_ARN_WEBHOOK_SECRET`) and is written on every deploy and nightly reset. On a demo, nobody can change ARN's address or connect or disconnect a journal. Before, the API refused to start with demo mode and the reviewer pool both on.
-- The Bahasa Indonesia language pack (`language-packs/id.json`, now version 1.1.2) covers every screen again: free jobs and the manuscript's language in the reviewer pool, the publisher portal, and the new History and Activity wording.
+- The Bahasa Indonesia language pack (`language-packs/id.json`, now version 1.1.3) covers every screen again: free jobs and the manuscript's language in the reviewer pool, the publisher portal, and the new History and Activity wording.
 - The dashboard menu has a new "My AI tools" section for everyone: Knowledge base, Domain frameworks and AI providers. These hold each user's own documents, review criteria and API keys. The "Configure" section, with Journal specs, now shows only to platform admins and journal staff, so authors and reviewers no longer see it.
 - The knowledge base has its own page (Dashboard → My AI tools → Knowledge base) instead of a tab in Journal specs.
 - Public pages and PDFs load faster on installs behind Dokploy or a Cloudflare tunnel. The web app now calls the API inside the Docker network, and with the new `STORAGE_INTERNAL_ENDPOINT` setting the API and worker read and write files the same way, instead of going out to the internet and back.
@@ -58,6 +59,7 @@ The project uses one version for the whole repository (API and web).
 
 ### Data and schema
 
+- New `mail_settings` table: one row, only once a site admin saves a mail server in the app.
 - New `queued_tasks` table: work waiting to be sent to the background worker, with its details encrypted. Rows are deleted once sent, so it is normally empty.
 - `publisher_profile` gains four columns for the cover photo: `cover_id`, `cover_media_type`, `cover_width` and `cover_height`.
 

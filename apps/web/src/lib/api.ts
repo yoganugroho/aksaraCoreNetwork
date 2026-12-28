@@ -862,6 +862,30 @@ export interface EmailStatusRead {
   email_last_error?: string | null;
 }
 
+/** The mail server in use. The password itself is never returned. */
+export interface MailSettings {
+  source: 'SETTINGS' | 'ENV' | 'NONE';
+  locked: boolean;
+  host: string;
+  port: number;
+  security: 'starttls' | 'ssl' | 'none';
+  username: string;
+  password_set: boolean;
+  mail_from: string;
+  mail_from_name: string;
+}
+
+/** A blank password keeps the stored one. */
+export type MailSettingsInput = Omit<MailSettings, 'source' | 'locked' | 'password_set'> & { password: string };
+
+// SUPER_ADMIN only
+export const mailSettingsApi = {
+  get: () => api.get<MailSettings>('/admin/mail-settings'),
+  save: (body: MailSettingsInput) => api.put<MailSettings>('/admin/mail-settings', body),
+  /** Back to the environment's values. */
+  reset: () => api.delete<MailSettings>('/admin/mail-settings'),
+};
+
 export const notificationsApi = {
   list: (params?: NotificationListParams) =>
     api.get<NotificationRead[]>('/notifications', { params }),

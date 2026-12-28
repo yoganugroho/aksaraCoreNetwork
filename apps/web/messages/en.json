@@ -2694,7 +2694,37 @@
     "skipped": "SKIPPED — SMTP not configured",
     "failed": "FAILED: {error}",
     "unknownError": "unknown error",
-    "stuck": "Still pending after a minute. Is a worker listening on the notifications queue?"
+    "stuck": "Still pending after a minute. Is a worker listening on the notifications queue?",
+    "form": {
+      "loadFailed": "Could not load the mail settings.",
+      "saveFailed": "Could not save the mail settings.",
+      "locked": "Mail settings can't change in the demo.",
+      "source": {
+        "SETTINGS": "Email is sent with the settings saved here.",
+        "ENV": "Email is sent with the server's environment settings. Saving here replaces them.",
+        "NONE": "Email is off. Fill this in to turn it on."
+      },
+      "host": "SMTP server",
+      "security": "Encryption",
+      "securityOption": {
+        "ssl": "SSL/TLS (usually port 465)",
+        "starttls": "STARTTLS (usually port 587)",
+        "none": "None"
+      },
+      "port": "Port",
+      "username": "Username",
+      "password": "Password",
+      "passwordKept": "A password is stored. Leave this blank to keep it.",
+      "passwordHelp": "Stored encrypted and never shown again.",
+      "mailFrom": "Sender address",
+      "mailFromName": "Sender name",
+      "mailFromNameHelp": "Also used in email subjects and text.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved. Send a test email to check it.",
+      "reset": "Use the environment settings",
+      "resetDone": "The settings saved here were removed."
+    }
   },
   "frameworks": {
     "severity": {

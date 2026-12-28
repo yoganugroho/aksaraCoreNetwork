@@ -2,7 +2,7 @@
   "format": 1,
   "locale": "id",
   "name": "Bahasa Indonesia",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "for_app": "1.1.x",
   "messages": {
     "auth": {
@@ -2700,7 +2700,37 @@
       "skipped": "DILEWATI — SMTP belum diatur",
       "failed": "GAGAL: {error}",
       "unknownError": "kesalahan tidak diketahui",
-      "stuck": "Masih menunggu setelah satu menit. Apakah ada worker yang mendengarkan antrean notifikasi?"
+      "stuck": "Masih menunggu setelah satu menit. Apakah ada worker yang mendengarkan antrean notifikasi?",
+      "form": {
+        "loadFailed": "Pengaturan email tidak dapat dimuat.",
+        "saveFailed": "Pengaturan email tidak dapat disimpan.",
+        "locked": "Pengaturan email tidak dapat diubah di demo.",
+        "source": {
+          "SETTINGS": "Email dikirim dengan pengaturan yang disimpan di sini.",
+          "ENV": "Email dikirim dengan pengaturan environment server. Menyimpan di sini akan menggantikannya.",
+          "NONE": "Email nonaktif. Isi formulir ini untuk mengaktifkannya."
+        },
+        "host": "Server SMTP",
+        "security": "Enkripsi",
+        "securityOption": {
+          "ssl": "SSL/TLS (biasanya port 465)",
+          "starttls": "STARTTLS (biasanya port 587)",
+          "none": "Tanpa enkripsi"
+        },
+        "port": "Port",
+        "username": "Nama pengguna",
+        "password": "Kata sandi",
+        "passwordKept": "Kata sandi sudah tersimpan. Kosongkan untuk tetap memakainya.",
+        "passwordHelp": "Disimpan terenkripsi dan tidak ditampilkan lagi.",
+        "mailFrom": "Alamat pengirim",
+        "mailFromName": "Nama pengirim",
+        "mailFromNameHelp": "Juga dipakai di subjek dan isi email.",
+        "save": "Simpan",
+        "saving": "Menyimpan…",
+        "saved": "Tersimpan. Kirim email uji untuk memeriksanya.",
+        "reset": "Pakai pengaturan environment",
+        "resetDone": "Pengaturan yang disimpan di sini telah dihapus."
+      }
     },
     "frameworks": {
       "severity": {

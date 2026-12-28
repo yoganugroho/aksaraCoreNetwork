@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
 from app.models.notification import EmailStatus, Notification
-from app.services.mailer import MailError, OutgoingEmail, SmtpConfig, send_email
+from app.services import mail_config
+from app.services.mailer import MailError, OutgoingEmail, send_email
 from app.workers.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
@@ -46,14 +47,26 @@ def send_notification_email(self, notification_id: str, email: dict[str, str]) -
         row = db.get(Notification, uuid.UUID(notification_id), with_for_update=True)
         if row is None or row.email_status != EmailStatus.PENDING:
             return  # rolled back, already sent, or already given up on
-        if not settings.email_enabled:
+        try:
+            cfg = mail_config.smtp_config(mail_config.saved_sync(db))
+        except ValueError:
+            row.email_status = EmailStatus.FAILED
+            row.email_last_error = (
+                "The stored SMTP password can't be read. Save it again under Settings."
+            )
+            db.commit()
+            logger.error(
+                "Email for notification %s failed: SMTP password", notification_id
+            )
+            return
+        if cfg is None:
             row.email_status = EmailStatus.SKIPPED
             db.commit()
             return
 
         row.email_attempts += 1
         try:
-            send_email(OutgoingEmail(**email), SmtpConfig.from_settings(settings))
+            send_email(OutgoingEmail(**email), cfg)
         except MailError as exc:
             # MailError text is already credential-free (mailer.py).
             row.email_last_error = str(exc)[:_ERROR_MAX]

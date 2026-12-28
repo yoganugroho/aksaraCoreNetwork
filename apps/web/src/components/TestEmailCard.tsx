@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { PaperAirplaneIcon } from '@heroicons/react/24/outline';
 
+import MailSettingsForm from '@/components/MailSettingsForm';
 import { apiErrorMessage, notificationsApi, type EmailStatusRead } from '@/lib/api';
 import {
   TEST_EMAIL_POLL,
@@ -20,7 +21,7 @@ const TONE_CLASS: Record<ResultTone, string> = {
   pending: 'text-text-muted',
 };
 
-/** SUPER_ADMIN: send system.test_email to yourself and watch the result. */
+/** SUPER_ADMIN: the mail server, and system.test_email to yourself to check it. */
 export default function TestEmailCard() {
   const t = useTranslations('testEmail');
   const [sent, setSent] = useState<EmailStatusRead | null>(null);
@@ -61,7 +62,8 @@ export default function TestEmailCard() {
   return (
     <div className="card p-6 mt-6">
       <h2 className="font-semibold text-text mb-1">{t('title')}</h2>
-      <p className="text-sm mb-4 text-text-muted">{t('intro')}</p>
+      <MailSettingsForm />
+      <p className="text-sm mt-6 pt-6 mb-4 border-t border-border-subtle text-text-muted">{t('intro')}</p>
       <button type="button" onClick={() => send.mutate()} disabled={busy} className="btn-primary">
         <PaperAirplaneIcon className="w-4 h-4" />
         {busy ? t('sending') : t('send')}

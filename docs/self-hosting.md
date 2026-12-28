@@ -60,7 +60,9 @@ Add `--revoke` to take the role away.
 
 ## Email
 
-Email is off until `SMTP_HOST` is set. Edit `.env`:
+Email is off until a mail server is set. A site admin can do that in the app, under **Dashboard → Settings → Email delivery**: it works at once, without a restart, and the password is stored encrypted with `ENCRYPTION_KEY`. Settings saved there replace all the values below until they are removed again.
+
+Or set it in `.env`:
 
 ```bash
 SMTP_HOST=smtp.example.org

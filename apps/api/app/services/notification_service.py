@@ -20,6 +20,7 @@ from app.models.notification import EmailStatus, Notification
 from app.models.user import User
 from app.notifications.types import REGISTRY, NotificationType, render
 from app.repositories.user_repository import UserRepository
+from app.services import mail_config
 from app.services.task_queue import enqueue
 
 _EMAIL = TypeAdapter(EmailStr)
@@ -62,9 +63,12 @@ async def notify(
         if user is not None:
             email = user.email
 
+    saved = await mail_config.saved(db)
+    if saved is not None:
+        context = {"site_name": saved.mail_from_name, **context}
     sent = render(type, context)
     stored = render(type, context, redact_links=True) if spec.link_keys else sent
-    emailed = spec.sends_email and settings.email_enabled
+    emailed = spec.sends_email and (saved is not None or settings.email_enabled)
 
     notification = Notification(
         id=uuid.uuid4(),

@@ -91,6 +91,7 @@ Notes:
 - `STORAGE_INTERNAL_ENDPOINT` is where the API and worker themselves read and write files: the SeaweedFS container, without a trip through the internet. Leave it out if you use an external S3 store. Without it they use `STORAGE_ENDPOINT`, and the server must then be able to resolve and reach its own files hostname.
 - The web app renders pages by calling the API container directly (`API_INTERNAL_URL`, set in the compose file).
 - Don't set `NEXT_PUBLIC_*` variables. The compose file builds them from `DOMAIN`, `API_DOMAIN` and `STORAGE_ENDPOINT`.
+- Email can also be set in the app after the deploy: **Dashboard → Settings → Email delivery**. What is saved there replaces the `SMTP_*` and `MAIL_FROM*` variables.
 - Optional settings (email, ORCID, local models, DOI registration, JATS export, OJS import, the reviewer pool) are listed in [`.env.example`](../.env.example) and explained in the [self-hosting guide](self-hosting.md). Add them here the same way and redeploy. Crossref deposits go to its test system until you set `CROSSREF_BASE_URL=https://doi.crossref.org`.
 
 **Save a copy of these values somewhere safe.** Without `ENCRYPTION_KEY` the AI provider keys stored in the database can't be read.

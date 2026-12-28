@@ -24,6 +24,7 @@ from app.models.journal_site import (
     JournalIndexer,
 )
 from app.models.language_pack import LanguagePack
+from app.models.mail_settings import MailSettings
 from app.models.manuscript import EditorialState, Manuscript, ManuscriptStatus
 from app.models.manuscript_section import ManuscriptSection
 from app.models.manuscript_text import ManuscriptText
@@ -96,6 +97,7 @@ __all__ = [
     "ImportRun",
     "ImportItem",
     "LanguagePack",
+    "MailSettings",
     "SubmissionCheckReview",
     "AIJob",
     "AIJobType",

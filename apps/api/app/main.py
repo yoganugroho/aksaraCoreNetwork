@@ -33,6 +33,7 @@ from app.routers import (
     journals,
     knowledge_base,
     language_packs,
+    mail_settings,
     manuscripts,
     notifications,
     oai_pmh,
@@ -122,6 +123,7 @@ def create_app() -> FastAPI:
     app.include_router(journal_members.router)
     app.include_router(notifications.router)
     app.include_router(notifications.admin_router)
+    app.include_router(mail_settings.router)
     app.include_router(events.router)
     app.include_router(events.admin_router)
     app.include_router(files.router)
