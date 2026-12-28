@@ -3,10 +3,14 @@ Install, list and remove the web interface's language packs from the server
 (tasks/web-i18n L3), the same as the admin page does.
 
     python -m app.cli.language_pack install PACK.json
+    python -m app.cli.language_pack install-bundled
     python -m app.cli.language_pack list
     python -m app.cli.language_pack remove LOCALE
 
-A refused pack prints every problem and exits 2.
+A refused pack prints every problem and exits 2. install-bundled, which the
+migrate step runs on every deploy, adds the packs that come with the app to a new
+install and updates older ones; it exits 0 even if one is refused, because a
+translation must not stop a deploy.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ async def run(argv: list[str] | None = None) -> int:
     sub.add_parser("install", help="install or replace a pack").add_argument(
         "file", type=Path
     )
+    sub.add_parser("install-bundled", help="install or update the app's own packs")
     sub.add_parser("list", help="the installed packs")
     sub.add_parser("remove", help="remove a pack").add_argument("locale")
     args = parser.parse_args(argv)
@@ -60,6 +65,18 @@ async def run(argv: list[str] | None = None) -> int:
                     )
                     + "."
                 )
+            elif args.command == "install-bundled":
+                try:
+                    changed = await service.install_bundled(db)
+                except PackError as error:
+                    print("The app's own pack can't be installed:", file=sys.stderr)
+                    for p in error.problems:
+                        print(f"  - {p}", file=sys.stderr)
+                    return 0
+                for row in changed:
+                    print(f"Installed {row.name} ({row.locale}) {row.version}.")
+                if not changed:
+                    print("Language packs: nothing to install or update.")
             elif args.command == "list":
                 for row in await service.installed(db):
                     print(

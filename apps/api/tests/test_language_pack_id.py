@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.i18n import packs
 
+BUNDLED = Path(packs.__file__).parent / "bundled" / "id.json"
 PACK = Path(__file__).resolve().parents[3] / "language-packs" / "id.json"
 
 
@@ -22,3 +23,7 @@ def test_the_indonesian_pack_installs():
         "keys English no longer has; remove them from language-packs/id.json"
     )
     print(f"id coverage: {checked.translated}/{checked.total}")
+
+
+def test_the_api_ships_the_same_pack():
+    assert BUNDLED.read_bytes() == PACK.read_bytes(), "run `make sync-messages`"

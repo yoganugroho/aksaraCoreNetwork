@@ -11,11 +11,14 @@ export default function SiteShell({
   journal,
   homeHref,
   children,
+  nameInHero = false,
   preview = false,
 }: {
   journal: PublicJournal;
   homeHref: string;
   children: ReactNode;
+  /** The page opens with the journal's name: the header doesn't write it again. */
+  nameInHero?: boolean;
   /** Inside the dashboard: no skip link or <main>, and nothing focusable. */
   preview?: boolean;
 }) {
@@ -36,7 +39,7 @@ export default function SiteShell({
           {t('skip')}
         </a>
       )}
-      <SiteHeader journal={journal} homeHref={homeHref} />
+      <SiteHeader journal={journal} homeHref={homeHref} nameInHero={nameInHero} />
       {preview ? (
         <div>{children}</div>
       ) : (

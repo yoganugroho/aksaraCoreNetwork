@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { apiErrorMessage, publisherApi, type HomePage, type Publisher } from '@/lib/api';
+import { apiErrorMessage, publisherApi, type HomePage, type Publisher, type PublisherImage } from '@/lib/api';
 import { fieldErrors } from '@/lib/journal-settings';
 import { HEX_RE } from '@/components/journal-site/accent';
 import SiteImage from '@/components/journal-site/SiteImage';
@@ -29,7 +29,7 @@ function toDraft(p: Publisher): Draft {
   };
 }
 
-/** SUPER_ADMIN: the publisher portal's details, its logo, and what `/` shows. */
+/** SUPER_ADMIN: the publisher portal's details, its logo and cover, and what `/` shows. */
 export default function PublisherSettingsCard() {
   const t = useTranslations('publisher.admin');
   const [saved, setSaved] = useState<Publisher | null>(null);
@@ -37,8 +37,7 @@ export default function PublisherSettingsCard() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [busy, setBusy] = useState<'save' | 'logo' | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<'save' | PublisherImage | null>(null);
 
   useEffect(() => {
     publisherApi
@@ -84,8 +83,8 @@ export default function PublisherSettingsCard() {
     }
   };
 
-  const logoAction = async (run: () => Promise<{ data: Publisher }>) => {
-    setBusy('logo');
+  const imageAction = async (name: PublisherImage, run: () => Promise<{ data: Publisher }>) => {
+    setBusy(name);
     setErrors({});
     setMessage(null);
     try {
@@ -97,7 +96,6 @@ export default function PublisherSettingsCard() {
       setMessage({ ok: false, text: byField.file ?? apiErrorMessage(err, t('uploadFailed')) });
     } finally {
       setBusy(null);
-      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
@@ -118,6 +116,61 @@ export default function PublisherSettingsCard() {
     </div>
   );
 
+  const image = (name: PublisherImage) => (
+    <div className="mb-6">
+      <p className="label-base">{t(name)}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-4">
+        <div
+          className={`flex w-40 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-sunken ${
+            name === 'cover' ? 'h-24' : 'h-16 p-2'
+          }`}
+        >
+          {saved[name] ? (
+            <SiteImage
+              image={saved[name]}
+              alt=""
+              className={name === 'cover' ? 'h-full w-full object-cover' : 'max-h-full w-auto object-contain'}
+            />
+          ) : (
+            <span className="text-xs text-text-subtle">{t(`${name}None`)}</span>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <input
+            id={`publisher-${name}`}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="peer sr-only"
+            aria-describedby={`publisher-${name}-help`}
+            disabled={busy !== null}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = ''; // so the same file can be picked again
+              if (file) imageAction(name, () => publisherApi.uploadImage(name, file));
+            }}
+          />
+          <label
+            htmlFor={`publisher-${name}`}
+            className={`btn-secondary cursor-pointer text-sm peer-focus-visible:ring-2 peer-focus-visible:ring-ring ${busy ? 'pointer-events-none opacity-60' : ''}`}
+          >
+            {busy === name ? t('uploading') : saved[name] ? t(`${name}Replace`) : t(`${name}Upload`)}
+          </label>
+          {saved[name] && (
+            <button
+              type="button"
+              className="btn-ghost text-sm"
+              disabled={busy !== null}
+              onClick={() => imageAction(name, () => publisherApi.removeImage(name))}
+            >
+              {t(`${name}Remove`)}
+            </button>
+          )}
+        </div>
+      </div>
+      <p id={`publisher-${name}-help`} className="mt-1 text-xs text-text-subtle">{t(`${name}Help`)}</p>
+    </div>
+  );
+
   const accentValid = draft.accent === '' || HEX_RE.test(draft.accent);
 
   return (
@@ -130,50 +183,8 @@ export default function PublisherSettingsCard() {
       </div>
       <p className="mb-6 text-sm text-text-muted">{t('intro')}</p>
 
-      <div className="mb-6">
-        <p className="label-base">{t('logo')}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-4">
-          <div className="flex h-16 w-40 items-center justify-center rounded-md border border-border bg-surface-sunken p-2">
-            {saved.logo ? (
-              <SiteImage image={saved.logo} alt="" className="max-h-full w-auto object-contain" />
-            ) : (
-              <span className="text-xs text-text-subtle">{t('logoNone')}</span>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <input
-              ref={fileRef}
-              id="publisher-logo"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="peer sr-only"
-              aria-describedby="publisher-logo-help"
-              disabled={busy !== null}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) logoAction(() => publisherApi.uploadLogo(file));
-              }}
-            />
-            <label
-              htmlFor="publisher-logo"
-              className={`btn-secondary cursor-pointer text-sm peer-focus-visible:ring-2 peer-focus-visible:ring-ring ${busy ? 'pointer-events-none opacity-60' : ''}`}
-            >
-              {busy === 'logo' ? t('uploading') : saved.logo ? t('logoReplace') : t('logoUpload')}
-            </label>
-            {saved.logo && (
-              <button
-                type="button"
-                className="btn-ghost text-sm"
-                disabled={busy !== null}
-                onClick={() => logoAction(publisherApi.removeLogo)}
-              >
-                {t('logoRemove')}
-              </button>
-            )}
-          </div>
-        </div>
-        <p id="publisher-logo-help" className="mt-1 text-xs text-text-subtle">{t('logoHelp')}</p>
-      </div>
+      {image('logo')}
+      {image('cover')}
 
       <form onSubmit={save} className="space-y-4">
         {field('name', t('name'))}

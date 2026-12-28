@@ -155,6 +155,55 @@ async def test_the_cli(world, db_session, tmp_path, capsys):
     assert await db_session.scalar(select(LanguagePack.locale)) is None
 
 
+# ── The packs that come with the app ──────────────────────────────────────
+
+
+@pytest.fixture
+def bundled(tmp_path, monkeypatch):
+    """Ships the given version of PACK with the app."""
+    monkeypatch.setattr(service, "BUNDLED", tmp_path)
+
+    def ship(version, **over):
+        pack = {**PACK, "version": version, **over}
+        (tmp_path / "id.json").write_text(json.dumps(pack))
+
+    return ship
+
+
+async def _deploy(db, capsys):
+    """What the migrate step runs; the installed version afterwards."""
+    assert await cli.run(["install-bundled"]) == 0
+    print(capsys.readouterr().out)
+    db.expire_all()
+    return await db.scalar(select(LanguagePack.version))
+
+
+async def test_a_new_install_gets_the_bundled_packs(db_session, bundled, capsys):
+    bundled("1.9.0")
+    assert await _deploy(db_session, capsys) == "1.9.0"
+
+
+async def test_a_deploy_updates_an_older_pack_only(world, db_session, bundled, capsys):
+    await service.install(db_session, {**PACK, "version": "1.9.0"}, None)
+    bundled("1.10.0")  # newer, though it sorts before 1.9.0 as text
+    assert await _deploy(db_session, capsys) == "1.10.0"
+    # An admin's own, higher version stays
+    await service.install(db_session, {**PACK, "version": "2.0"}, None)
+    assert await _deploy(db_session, capsys) == "2.0"
+
+
+async def test_a_removed_pack_stays_removed(world, db_session, bundled, capsys):
+    await world.user("root@example.org")  # an install in use
+    bundled("1.10.0")
+    assert await _deploy(db_session, capsys) is None
+
+
+async def test_a_bad_bundled_pack_never_stops_a_deploy(db_session, bundled, capsys):
+    bundled("1.0.0", messages={"nav": {"version": "Versi"}})
+    assert await cli.run(["install-bundled"]) == 0
+    assert "nav.version" in capsys.readouterr().err
+
+
 # ── A person's interface language (L4) ────────────────────────────────────
 
 

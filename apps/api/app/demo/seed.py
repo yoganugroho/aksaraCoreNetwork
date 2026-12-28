@@ -597,6 +597,7 @@ async def run(*, reset: bool) -> bool | None:
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
     from app.core.config import settings
+    from app.i18n.service import install_bundled
     from app.services.storage_service import StorageService
 
     if not settings.feature_demo_mode:
@@ -607,6 +608,7 @@ async def run(*, reset: bool) -> bool | None:
         async with async_sessionmaker(engine, expire_on_commit=False)() as db:
             if reset:
                 await wipe(db, storage)
+                await install_bundled(db)  # the wipe took the language packs too
             return await seed(db, storage)
     finally:
         await engine.dispose()

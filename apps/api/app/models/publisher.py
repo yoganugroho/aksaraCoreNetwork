@@ -1,6 +1,6 @@
 """
 The publisher behind this install: one row with the details its public
-portal shows (name, about, logo, contact, accent) and what `/` serves.
+portal shows (name, about, logo, cover, contact, accent) and what `/` serves.
 """
 
 from __future__ import annotations
@@ -42,8 +42,15 @@ class PublisherProfile(Base):
         default=HomePage.MARKETING,
         server_default=HomePage.MARKETING.value,
     )
-    # The logo is stored at publisher/branding/<logo_id>, re-encoded as WebP.
+    # Images are stored at publisher/branding/<id>, re-encoded as WebP.
     logo_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     logo_media_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
     logo_width: Mapped[int | None] = mapped_column(Integer, nullable=True)
     logo_height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # The photo behind the name at the top of the portal
+    cover_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
+    cover_media_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    cover_width: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cover_height: Mapped[int | None] = mapped_column(Integer, nullable=True)

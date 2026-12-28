@@ -3,9 +3,18 @@ import { useTranslations } from 'next-intl';
 import type { PublicJournal } from '@/lib/api';
 import { platformHref } from './links';
 import { journalNav } from './nav';
+import LetterMark from './LetterMark';
 import SiteImage from './SiteImage';
 
-export default function SiteHeader({ journal, homeHref }: { journal: PublicJournal; homeHref: string }) {
+export default function SiteHeader({
+  journal,
+  homeHref,
+  nameInHero,
+}: {
+  journal: PublicJournal;
+  homeHref: string;
+  nameInHero: boolean;
+}) {
   const t = useTranslations('site');
   const menu = journalNav(journal, homeHref);
   return (
@@ -22,6 +31,11 @@ export default function SiteHeader({ journal, homeHref }: { journal: PublicJourn
               eager
               className="h-10 w-auto max-w-[12rem] object-contain sm:h-12"
             />
+          ) : nameInHero ? (
+            <>
+              <LetterMark name={journal.name} />
+              <span className="sr-only">{journal.name}</span>
+            </>
           ) : (
             journal.name
           )}

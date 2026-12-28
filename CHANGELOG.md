@@ -9,16 +9,20 @@ The project uses one version for the whole repository (API and web).
 
 - One server can now run more than one copy of the platform: give each further Dokploy stack its own `STACK_NAME`, which renames its web and API containers and its internal network. Existing installs need no change.
 - Domain frameworks now do something. When you start an AI review of your own manuscript you can pick one of your frameworks, and the Domain Expert agent checks the paper against its criteria. Before, frameworks could be written but no review ever used them.
+- The publisher portal can have a cover photo behind the publisher's name, like the Cover template on journal sites. Upload one under Settings → Publisher portal: landscape PNG, JPEG or WebP, up to 5 MB. Without one the portal looks the same as before.
+- Bahasa Indonesia now comes with the app. A new install has it ready to choose under Settings → Interface language, and each deploy updates an installed pack that is older than the one in the release. English stays the default. A pack you remove stays removed.
 
 ### Changed
 
+- A journal's home page and the publisher portal no longer show the name twice at the top. Without a logo, the header now shows a small letter mark, and the name appears once, below it. Other journal pages keep the name in the header.
+- The logo and cover photo settings, for journals and for the publisher portal, now say which size works best: 800 × 200 px (4:1) for a logo and 2400 × 800 px (3:1) for a cover.
 - Browser tabs now show your install's own domain (`DOMAIN`), such as `journals.example.org`, instead of "Aksara Core Network — AI-Native Journal Management". Shared links use it too. Journal pages and the publisher portal keep their own names.
 - Each of the six AI review agents (scope, methodology, writing, compliance, domain expert and summary) now follows its own instructions. Before, all six were sent the same general reviewer instructions, so their comments overlapped. Expect reviews to read differently from earlier ones.
 - An AI review that hits a temporary error is tried again quietly. It shows as failed only after the last attempt. Before, it showed "failed" and then started again.
 - The reviewer pool screens, API error messages, and Bahasa Indonesia language pack now call the reviewer network "Aksara Review" instead of "ARN". Keys (starting with `arnk_`), webhook headers, and environment variables keep their existing names.
 - Subtle motion and transitions across the web app: press feedback on buttons, staggered reveals on dashboard lists, demo role cards, and landing page grids, pop-in animation on the notification menu, trigger-anchored confirmation dialogs, and smoother sidebar and progress bar transitions. All motion turns off when `prefers-reduced-motion` is set.
 - A public demo can now run with the reviewer pool on. The sample journal's connection to the reviewer network comes from three new settings (`DEMO_ARN_BASE_URL`, `DEMO_ARN_KEY`, `DEMO_ARN_WEBHOOK_SECRET`) and is written on every deploy and nightly reset. On a demo, nobody can change ARN's address or connect or disconnect a journal. Before, the API refused to start with demo mode and the reviewer pool both on.
-- The Bahasa Indonesia language pack (`language-packs/id.json`, now version 1.1.1) covers every screen again: free jobs and the manuscript's language in the reviewer pool, the publisher portal, and the new History and Activity wording.
+- The Bahasa Indonesia language pack (`language-packs/id.json`, now version 1.1.2) covers every screen again: free jobs and the manuscript's language in the reviewer pool, the publisher portal, and the new History and Activity wording.
 - The dashboard menu has a new "My AI tools" section for everyone: Knowledge base, Domain frameworks and AI providers. These hold each user's own documents, review criteria and API keys. The "Configure" section, with Journal specs, now shows only to platform admins and journal staff, so authors and reviewers no longer see it.
 - The knowledge base has its own page (Dashboard → My AI tools → Knowledge base) instead of a tab in Journal specs.
 - Public pages and PDFs load faster on installs behind Dokploy or a Cloudflare tunnel. The web app now calls the API inside the Docker network, and with the new `STORAGE_INTERNAL_ENDPOINT` setting the API and worker read and write files the same way, instead of going out to the internet and back.
@@ -54,6 +58,7 @@ The project uses one version for the whole repository (API and web).
 ### Data and schema
 
 - New `queued_tasks` table: work waiting to be sent to the background worker, with its details encrypted. Rows are deleted once sent, so it is normally empty.
+- `publisher_profile` gains four columns for the cover photo: `cover_id`, `cover_media_type`, `cover_width` and `cover_height`.
 
 ### Upgrade notes
 
@@ -63,7 +68,7 @@ The project uses one version for the whole repository (API and web).
 - Dokploy installs with the bundled file storage: add `STORAGE_INTERNAL_ENDPOINT=http://aksara-storage:8333` to the environment and redeploy. Leave it out if you use an external S3 store. `API_INTERNAL_URL`, the web app's address for the API, is already set in `docker-compose.prod.yml`.
 - Installs with `FEATURE_REVIEWER_POOL=true`: jobs queued before this upgrade stay in the old queue. To run them once, start `celery -A app.workers.celery_app worker -Q celery -n backlog@%h --concurrency=1` inside the worker container and stop it with Ctrl+C when it goes quiet. If you have changed the worker's `-Q` list, it must include `indexing`.
 - Demo instances with `FEATURE_REVIEWER_POOL=true`: add `DEMO_ARN_BASE_URL`, `DEMO_ARN_KEY` and `DEMO_ARN_WEBHOOK_SECRET` to the environment and redeploy, or the sample journal stays unconnected. Other installs need nothing.
-- To get Indonesian on the new screens, install `language-packs/id.json` again (Settings → Language packs, or `python -m app.cli.language_pack install ../../language-packs/id.json` from `apps/api`). Until then those screens show English, and the tab titles of the submission pages keep saying "Aksara Core Network".
+- Language packs update themselves on a deploy, so an installed Bahasa Indonesia pack moves to the version in this release (see Added). If you uploaded your own edited `id.json`, give it a higher `version` first, or this release's pack replaces it. If you run the services by hand, run `python -m app.cli.language_pack install-bundled` from `apps/api` after the migrations.
 
 ## 1.1.0 (2026-12-14)
 

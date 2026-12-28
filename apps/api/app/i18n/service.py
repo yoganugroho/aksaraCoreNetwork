@@ -6,9 +6,12 @@ read the installed ones, which the web app fetches to render pages.
 
 from __future__ import annotations
 
+import json
+import re
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException
@@ -17,8 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.i18n.packs import CheckedPack, PackError, check
 from app.models.language_pack import LanguagePack
+from app.models.user import User
 
 MAX_PACK = 2 * 1024 * 1024  # bytes; the English messages are a small part of that
+# The packs that come with the app: copies of language-packs/ (`make sync-messages`)
+BUNDLED = Path(__file__).with_name("bundled")
 
 
 def refused(error: PackError) -> HTTPException:
@@ -69,6 +75,30 @@ async def install(
     await db.commit()
     await db.refresh(row)
     return row, checked
+
+
+def _version(text: str) -> list[int]:
+    return [int(n) for n in re.findall(r"\d+", text)]
+
+
+async def install_bundled(db: AsyncSession) -> list[LanguagePack]:
+    """
+    Installs the app's own packs on a new install, and updates installed ones
+    that are older; the packs it changed. On an install in use (it has users),
+    a missing pack was removed or never wanted, so it stays out.
+    """
+    new_install = await db.scalar(select(User.id).limit(1)) is None
+    changed = []
+    for path in sorted(BUNDLED.glob("*.json")):
+        pack = json.loads(path.read_text(encoding="utf-8"))
+        row = await db.get(LanguagePack, pack["locale"])
+        if row is None:
+            wanted = new_install
+        else:
+            wanted = _version(row.version) < _version(pack["version"])
+        if wanted:
+            changed.append((await install(db, pack, None))[0])
+    return changed
 
 
 async def installed(db: AsyncSession) -> list[LanguagePack]:

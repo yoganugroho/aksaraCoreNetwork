@@ -715,7 +715,11 @@ export interface Publisher {
   accent: string | null;
   home_page: HomePage;
   logo: PublicImage | null;
+  /** The photo behind the name on the portal. */
+  cover: PublicImage | null;
 }
+
+export type PublisherImage = 'logo' | 'cover';
 
 export interface PortalJournal {
   name: string;
@@ -732,19 +736,19 @@ export interface PublicPublisher extends Publisher {
 }
 
 /** PATCH body: only the fields sent change; null or '' clears one. */
-export type PublisherUpdate = Partial<Omit<Publisher, 'logo'>>;
+export type PublisherUpdate = Partial<Omit<Publisher, PublisherImage>>;
 
 export const publisherApi = {
   get: () => api.get<Publisher>('/admin/publisher'),
   update: (data: PublisherUpdate) => api.patch<Publisher>('/admin/publisher', data),
-  uploadLogo: (file: File) => {
+  uploadImage: (name: PublisherImage, file: File) => {
     const form = new FormData();
     form.append('file', file);
-    return api.post<Publisher>('/admin/publisher/logo', form, {
+    return api.post<Publisher>(`/admin/publisher/${name}`, form, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
-  removeLogo: () => api.delete<Publisher>('/admin/publisher/logo'),
+  removeImage: (name: PublisherImage) => api.delete<Publisher>(`/admin/publisher/${name}`),
 };
 
 export const journalSiteApi = {

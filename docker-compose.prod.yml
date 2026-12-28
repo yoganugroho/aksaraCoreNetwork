@@ -9,7 +9,8 @@
 # Redis and SeaweedFS publish no host ports.
 # REDIS_URL must include the password: redis://:${REDIS_PASSWORD}@redis:6379/0
 # The one-shot `migrate` service applies database migrations on every deploy
-# (and seeds the sample data on a demo instance).
+# (and installs or updates the bundled language packs, and seeds the sample data
+# on a demo instance).
 #
 # Routing: either Dokploy's Domains tab (Traefik), or a Cloudflare tunnel
 # (cloudflared, on dokploy-network) that dials the containers by name:
@@ -135,7 +136,7 @@ services:
       context: ./apps/api
       dockerfile: Dockerfile
     # seed_demo does nothing unless FEATURE_DEMO_MODE is on
-    command: ["sh", "-c", "python -m alembic upgrade head && python -m app.cli.seed_demo"]
+    command: ["sh", "-c", "python -m alembic upgrade head && python -m app.cli.language_pack install-bundled && python -m app.cli.seed_demo"]
     restart: "no"
     healthcheck:
       disable: true

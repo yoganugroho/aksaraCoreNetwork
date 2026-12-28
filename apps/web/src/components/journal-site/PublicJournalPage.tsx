@@ -33,7 +33,7 @@ export default function PublicJournalPage({
   const t = useTranslations('site');
   const minimal = journal.site.template === 'MINIMAL';
   return (
-    <SiteShell journal={journal} homeHref={homeHref}>
+    <SiteShell journal={journal} homeHref={homeHref} nameInHero>
       <Hero journal={journal} />
       {minimal ? (
         <div className="mx-auto max-w-3xl space-y-10 px-4 py-10 sm:px-8">

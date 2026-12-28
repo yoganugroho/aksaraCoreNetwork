@@ -97,9 +97,9 @@ def _png(size=(1200, 600)) -> bytes:
     return out.getvalue()
 
 
-async def _upload(client, data, name="logo.png"):
+async def _upload(client, data, name="logo.png", image="logo"):
     return await client.post(
-        "/admin/publisher/logo",
+        f"/admin/publisher/{image}",
         files={"file": (name, data, "application/octet-stream")},
     )
 
@@ -115,6 +115,7 @@ async def test_defaults_before_anything_is_saved(client):
     body = (await client.get("/public/publisher")).json()
     assert body["home_page"] == "MARKETING"
     assert (body["name"], body["logo"], body["accent"]) == (None, None, None)
+    assert body["cover"] is None
 
 
 async def test_lists_every_journal_by_name_closed_ones_marked(client):
@@ -155,6 +156,8 @@ async def test_journal_logo_is_listed(client, world):
         lambda c: c.get("/admin/publisher"),
         lambda c: c.patch("/admin/publisher", json={"name": "X"}),
         lambda c: c.delete("/admin/publisher/logo"),
+        lambda c: _upload(c, _png(), image="cover"),
+        lambda c: c.delete("/admin/publisher/cover"),
     ],
 )
 async def test_only_super_admins(client, world, call):
@@ -230,3 +233,32 @@ async def test_logo_rejects_svg_and_can_be_removed(client, store):
     r = await client.delete("/admin/publisher/logo")
     assert r.status_code == 200 and r.json()["logo"] is None
     assert store[0] == {}
+
+
+async def test_cover_is_kept_apart_from_the_logo(client, store):
+    logo = (await _upload(client, _png())).json()["logo"]
+    r = await _upload(client, _png((3000, 1500)), image="cover")
+    assert r.status_code == 200
+    cover = r.json()["cover"]
+    assert (cover["width"], cover["height"]) == (2400, 1200)  # wider than a logo may be
+    assert r.json()["logo"] == logo
+    assert (await client.get("/public/publisher")).json()["cover"] == cover
+    served = await client.get(cover["url"])
+    assert served.status_code == 200
+    assert served.headers["content-type"] == "image/webp"
+    # One image's id doesn't open the other
+    assert (
+        await client.get(cover["url"].replace("/cover/", "/logo/"))
+    ).status_code == 404
+
+    r = await client.delete("/admin/publisher/cover")
+    assert r.json()["cover"] is None and r.json()["logo"] == logo
+    assert list(store[0]) == ["publisher/branding/" + logo["url"].rsplit("/", 1)[1]]
+
+
+async def test_cover_may_be_bigger_than_a_logo_but_not_over_5_mb(client):
+    padded = _png() + b"\0" * (2 * 1024 * 1024)  # 2 MB, still a valid PNG
+    assert (await _upload(client, padded)).status_code == 413
+    assert (await _upload(client, padded, image="cover")).status_code == 200
+    huge = _png() + b"\0" * (5 * 1024 * 1024)
+    assert (await _upload(client, huge, image="cover")).status_code == 413

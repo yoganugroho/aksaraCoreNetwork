@@ -25,6 +25,7 @@ class PublisherRead(BaseModel):
     accent: str | None
     home_page: HomePage
     logo: PublicImage | None
+    cover: PublicImage | None
 
 
 class PublicPublisher(PublisherRead):

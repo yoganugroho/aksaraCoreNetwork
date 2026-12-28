@@ -20,7 +20,7 @@ export default function SitePreview({ journal, homeHref }: { journal: PublicJour
       <details open className="card p-4">
         <summary className="cursor-pointer text-sm font-medium text-text">{t('preview')}</summary>
         <div inert className="mt-3 overflow-hidden rounded-md border border-border">
-          <SiteShell journal={journal} homeHref={homeHref} preview>
+          <SiteShell journal={journal} homeHref={homeHref} nameInHero preview>
             <Hero journal={journal} />
             {(journal.board.length > 0 || journal.indexers.length > 0) && (
               <div className="px-4 sm:px-8">

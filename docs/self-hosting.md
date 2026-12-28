@@ -34,7 +34,7 @@ The script asks for the three hostnames and the admin's email and password. Then
 
 1. writes `.env` with generated secrets (database, Redis and storage passwords, `SECRET_KEY`, `ENCRYPTION_KEY`);
 2. builds the images (several minutes the first time);
-3. starts the database and applies the migrations;
+3. starts the database, applies the migrations and installs the Bahasa Indonesia language pack (English stays the default);
 4. starts everything;
 5. creates the admin account.
 
@@ -145,7 +145,8 @@ Behind **Dokploy or another proxy** (no bundled Caddy), add a router for each jo
 A super admin sets up the portal under **Settings → Publisher portal**:
 
 - **Name, about, contact email, website:** shown at the top of the portal and in its footer.
-- **Logo:** PNG, JPEG or WebP, up to 1 MB. It is resized to at most 800 px and stored as WebP, like journal logos.
+- **Logo:** PNG, JPEG or WebP, up to 1 MB. Recommended: 800 × 200 px (4:1) with a transparent background. It is resized to at most 800 px and stored as WebP, like journal logos.
+- **Cover photo:** shown behind the publisher's name, with a dark overlay so the text stays readable. PNG, JPEG or WebP, up to 5 MB. Recommended: 2400 × 800 px (3:1) with the subject in the centre, because the edges are cropped to fit the screen. Without one the name is on a plain band.
 - **Accent colour:** used for links and buttons. It must be dark enough to read on a light page (4.5:1), the same rule as for journal sites.
 - **Home page:** what visitors see at `https://<DOMAIN>/`, either the Aksara Core Network page (the default) or the portal.
 
@@ -203,7 +204,7 @@ git pull
 scripts/install.sh
 ```
 
-With an existing `.env` the script asks nothing: it rebuilds the images, applies new migrations and restarts the services. Check the [changelog](../CHANGELOG.md) for any new `.env` settings or other upgrade notes.
+With an existing `.env` the script asks nothing: it rebuilds the images, applies new migrations, updates the installed language packs that come with the app, and restarts the services. Check the [changelog](../CHANGELOG.md) for any new `.env` settings or other upgrade notes.
 
 ## Troubleshooting
 

@@ -10,7 +10,7 @@ No Dokploy? Use the [self-hosting guide](self-hosting.md) instead: one script in
 |---|---|
 | `postgres`, `redis`, `seaweedfs` | Database, queues, file storage (S3-compatible). Not published on any host port. |
 | `seaweedfs_init` | Creates the private `manuscripts` bucket, then exits. |
-| `migrate` | Applies the database migrations on every deploy, then exits. `api`, `worker` and `beat` start only after it succeeds. |
+| `migrate` | Applies the database migrations and installs or updates the bundled language packs on every deploy, then exits. `api`, `worker` and `beat` start only after it succeeds. |
 | `api` (`aksara_api`) | FastAPI on port 8000. |
 | `worker`, `beat` | Celery: AI reviews, email, events; `beat` schedules retries and cleanup. |
 | `web` (`aksara_web`) | Next.js on port 3000. |

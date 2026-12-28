@@ -475,12 +475,15 @@ def test_demo_mode_reaches_the_containers_off_by_default(prod):
     assert prod["beat"]["environment"] == env
 
 
-def test_migrate_seeds_the_demo_after_migrating(prod):
-    """Seeding follows the migrations, in the same one-shot container, so the
-    API starts on a seeded database. seed_demo is a no-op with the flag off."""
+def test_migrate_adds_languages_and_seeds_the_demo_after_migrating(prod):
+    """Both follow the migrations, in the same one-shot container, so the API
+    starts on a ready database. The languages come first: only a database without
+    users gets them. seed_demo is a no-op with the flag off."""
     assert prod["migrate"]["command"] == [
         "sh",
         "-c",
-        "python -m alembic upgrade head && python -m app.cli.seed_demo",
+        "python -m alembic upgrade head"
+        " && python -m app.cli.language_pack install-bundled"
+        " && python -m app.cli.seed_demo",
     ]
     assert prod["migrate"]["environment"] == prod["api"]["environment"]

@@ -2292,9 +2292,9 @@
       "viewPublic": "View public page",
       "images": "Logo and cover",
       "logo": "Logo",
-      "logoHelp": "Shown in the header instead of the journal name. PNG, JPEG or WebP up to 1 MB; a transparent background works best.",
+      "logoHelp": "Shown in the header instead of the journal name. Recommended: 800 × 200 px (4:1) with a transparent background. PNG, JPEG or WebP, up to 1 MB.",
       "cover": "Cover photo",
-      "coverHelp": "Used by the Cover template, behind the journal name. Landscape, up to 5 MB; text is kept readable with a dark overlay.",
+      "coverHelp": "Used by the Cover template, behind the journal name. Recommended: 2400 × 800 px (3:1). The edges are cropped to fit the screen, so keep the subject in the centre. PNG, JPEG or WebP, up to 5 MB; text is kept readable with a dark overlay.",
       "preview": "Preview",
       "newTabNote": "(opens in a new tab)"
     },
@@ -3125,18 +3125,24 @@
         "PORTAL": "The publisher portal"
       },
       "logo": "Logo",
-      "logoHelp": "PNG, JPEG or WebP, up to 1 MB. Resized to at most 800 px.",
+      "logoHelp": "Shown in the header instead of the publisher name. Recommended: 800 × 200 px (4:1) with a transparent background. PNG, JPEG or WebP, up to 1 MB.",
       "logoNone": "No logo yet",
       "logoUpload": "Upload logo",
       "logoReplace": "Replace logo",
       "logoRemove": "Remove logo",
+      "cover": "Cover photo",
+      "coverHelp": "Shown behind the publisher name. Recommended: 2400 × 800 px (3:1). The edges are cropped to fit the screen, so keep the subject in the centre. PNG, JPEG or WebP, up to 5 MB; text is kept readable with a dark overlay.",
+      "coverNone": "No cover yet",
+      "coverUpload": "Upload cover",
+      "coverReplace": "Replace cover",
+      "coverRemove": "Remove cover",
       "uploading": "Uploading…",
       "save": "Save",
       "saving": "Saving…",
       "saved": "Saved",
       "loadFailed": "Couldn't load the publisher details",
       "saveFailed": "Couldn't save the publisher details",
-      "uploadFailed": "Couldn't upload the logo"
+      "uploadFailed": "Couldn't upload the image"
     }
   }
 }

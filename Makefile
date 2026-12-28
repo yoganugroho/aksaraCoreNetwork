@@ -77,8 +77,9 @@ test-db: ## Create the acnetwork_test PostgreSQL database (run once, requires in
 	  echo "✅ Test database ready: acnetwork_test" || \
 	  echo "ℹ️  Run 'make infra' first to start Postgres."
 
-sync-messages: ## Copy the web app's English messages into the API (language packs are checked against them)
+sync-messages: ## Copy the web app's English messages and the language packs into the API
 	cp apps/web/messages/en.json apps/api/app/i18n/en.json
+	cp language-packs/*.json apps/api/app/i18n/bundled/
 
 test-api: ## Run backend tests with coverage (requires: make infra)
 	cd apps/api && $(PY) -m pytest tests/ -v --asyncio-mode=auto --cov=app --cov-report=term-missing

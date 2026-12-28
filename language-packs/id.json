@@ -2,7 +2,7 @@
   "format": 1,
   "locale": "id",
   "name": "Bahasa Indonesia",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "for_app": "1.1.x",
   "messages": {
     "auth": {
@@ -2298,9 +2298,9 @@
         "viewPublic": "Lihat halaman publik",
         "images": "Logo dan sampul",
         "logo": "Logo",
-        "logoHelp": "Ditampilkan di kepala halaman sebagai pengganti nama jurnal. PNG, JPEG, atau WebP hingga 1 MB; latar transparan memberi hasil terbaik.",
+        "logoHelp": "Ditampilkan di kepala halaman sebagai pengganti nama jurnal. Disarankan: 800 × 200 px (4:1) dengan latar transparan. PNG, JPEG, atau WebP, hingga 1 MB.",
         "cover": "Foto sampul",
-        "coverHelp": "Digunakan oleh templat Sampul, di belakang nama jurnal. Lanskap, hingga 5 MB; teks tetap terbaca dengan lapisan gelap.",
+        "coverHelp": "Digunakan oleh templat Sampul, di belakang nama jurnal. Disarankan: 2400 × 800 px (3:1). Bagian tepi dipotong mengikuti ukuran layar, jadi letakkan objek utama di tengah. PNG, JPEG, atau WebP, hingga 5 MB; teks tetap terbaca dengan lapisan gelap.",
         "preview": "Pratinjau",
         "newTabNote": "(terbuka di tab baru)"
       },
@@ -3131,18 +3131,24 @@
           "PORTAL": "Portal penerbit"
         },
         "logo": "Logo",
-        "logoHelp": "PNG, JPEG, atau WebP, paling besar 1 MB. Diperkecil menjadi paling lebar 800 px.",
+        "logoHelp": "Ditampilkan di kepala halaman sebagai pengganti nama penerbit. Disarankan: 800 × 200 px (4:1) dengan latar transparan. PNG, JPEG, atau WebP, hingga 1 MB.",
         "logoNone": "Belum ada logo",
         "logoUpload": "Unggah logo",
         "logoReplace": "Ganti logo",
         "logoRemove": "Hapus logo",
+        "cover": "Foto sampul",
+        "coverHelp": "Ditampilkan di belakang nama penerbit. Disarankan: 2400 × 800 px (3:1). Bagian tepi dipotong mengikuti ukuran layar, jadi letakkan objek utama di tengah. PNG, JPEG, atau WebP, hingga 5 MB; teks tetap terbaca dengan lapisan gelap.",
+        "coverNone": "Belum ada sampul",
+        "coverUpload": "Unggah sampul",
+        "coverReplace": "Ganti sampul",
+        "coverRemove": "Hapus sampul",
         "uploading": "Mengunggah…",
         "save": "Simpan",
         "saving": "Menyimpan…",
         "saved": "Tersimpan.",
         "loadFailed": "Rincian penerbit tidak dapat dimuat",
         "saveFailed": "Rincian penerbit tidak dapat disimpan",
-        "uploadFailed": "Logo tidak dapat diunggah"
+        "uploadFailed": "Gambar tidak dapat diunggah"
       }
     }
   }

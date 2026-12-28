@@ -8,7 +8,7 @@ from __future__ import annotations
 import io
 import uuid
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException
@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.core.errors import problem
-from app.journal_setup.branding import check_accent, process_image
+from app.journal_setup.branding import ProcessedImage, check_accent, process_image
 from app.journal_setup.site import asset_path
 from app.models.journal import Journal
 from app.models.journal_site import AssetKind, JournalAsset
@@ -28,6 +28,11 @@ from app.schemas.publisher import PortalJournal, PublicPublisher, PublisherRead
 from app.services.storage_service import StorageService
 
 _EMAIL = TypeAdapter(EmailStr)
+
+# The images a publisher has; each follows the rules of a journal's own.
+# The row keeps one in <name>_id, _media_type, _width and _height.
+ImageName = Literal["logo", "cover"]
+_KINDS: dict[ImageName, AssetKind] = {"logo": AssetKind.LOGO, "cover": AssetKind.COVER}
 
 
 def _invalid(code: int, title: str, errors: dict[str, str]) -> HTTPException:
@@ -95,17 +100,18 @@ _FIELDS: dict[str, tuple[Callable[[Any], Any], bool]] = {
 # ── Reading ───────────────────────────────────────────────────────────────
 
 
-def logo_key(logo_id: uuid.UUID) -> str:
-    return f"publisher/branding/{logo_id}"
+def image_key(image_id: uuid.UUID) -> str:
+    return f"publisher/branding/{image_id}"
 
 
-def _logo(p: PublisherProfile | None) -> PublicImage | None:
-    if p is None or p.logo_id is None:
+def _image(p: PublisherProfile | None, name: ImageName) -> PublicImage | None:
+    image_id = getattr(p, f"{name}_id", None)
+    if image_id is None:
         return None
     return PublicImage(
-        url=f"/public/publisher/logo/{p.logo_id}",
-        width=p.logo_width or 0,
-        height=p.logo_height or 0,
+        url=f"/public/publisher/{name}/{image_id}",
+        width=getattr(p, f"{name}_width") or 0,
+        height=getattr(p, f"{name}_height") or 0,
     )
 
 
@@ -117,7 +123,8 @@ def _read(p: PublisherProfile | None) -> PublisherRead:
         website_url=p.website_url if p else None,
         accent=p.accent if p else None,
         home_page=p.home_page if p else HomePage.MARKETING,
-        logo=_logo(p),
+        logo=_image(p, "logo"),
+        cover=_image(p, "cover"),
     )
 
 
@@ -174,12 +181,15 @@ async def public_view(db: AsyncSession) -> PublicPublisher:
     )
 
 
-async def logo_object(db: AsyncSession, logo_id: uuid.UUID) -> tuple[str, str]:
-    """(storage key, media type) of the current logo; an old id is 404."""
+async def image_object(
+    db: AsyncSession, name: ImageName, image_id: uuid.UUID
+) -> tuple[str, str]:
+    """(storage key, media type) of the current image; an old id is 404."""
     row = await _row(db)
-    if row is None or row.logo_id != logo_id or not row.logo_media_type:
+    media_type = getattr(row, f"{name}_media_type", None)
+    if getattr(row, f"{name}_id", None) != image_id or not media_type:
         raise problem(404, "not-found", "Not Found", "Image not found")
-    return logo_key(logo_id), row.logo_media_type
+    return image_key(image_id), media_type
 
 
 # ── Changing ──────────────────────────────────────────────────────────────
@@ -209,39 +219,50 @@ async def update(db: AsyncSession, sent: Mapping[str, Any]) -> PublisherRead:
     return _read(row)
 
 
-async def upload_logo(
-    db: AsyncSession, data: bytes, *, storage: StorageService
+def _set_image(
+    row: PublisherProfile,
+    name: ImageName,
+    image_id: uuid.UUID | None,
+    image: ProcessedImage | None,
+) -> None:
+    setattr(row, f"{name}_id", image_id)
+    setattr(row, f"{name}_media_type", image.media_type if image else None)
+    setattr(row, f"{name}_width", image.width if image else None)
+    setattr(row, f"{name}_height", image.height if image else None)
+
+
+async def upload_image(
+    db: AsyncSession, name: ImageName, data: bytes, *, storage: StorageService
 ) -> PublisherRead:
-    """Re-encode and store the logo (journal logo rules); the old one goes."""
+    """Re-encode and store the image (a journal's rules); the old one goes."""
     try:
-        image = process_image(data, AssetKind.LOGO)
+        image = await run_in_threadpool(process_image, data, _KINDS[name])
     except ValueError as exc:
         raise _invalid(
             getattr(exc, "status", 415), "Image Not Accepted", {"file": str(exc)}
         ) from None
 
     row = await _row_or_new(db)
-    old = row.logo_id
+    old = getattr(row, f"{name}_id")
     new = uuid.uuid4()
     await run_in_threadpool(
-        storage.upload, logo_key(new), io.BytesIO(image.data), image.media_type
+        storage.upload, image_key(new), io.BytesIO(image.data), image.media_type
     )
-    row.logo_id = new
-    row.logo_media_type = image.media_type
-    row.logo_width = image.width
-    row.logo_height = image.height
+    _set_image(row, name, new, image)
     await db.commit()
     if old is not None:
-        await run_in_threadpool(storage.delete_file, logo_key(old))
+        await run_in_threadpool(storage.delete_file, image_key(old))
     return _read(row)
 
 
-async def delete_logo(db: AsyncSession, *, storage: StorageService) -> PublisherRead:
+async def delete_image(
+    db: AsyncSession, name: ImageName, *, storage: StorageService
+) -> PublisherRead:
     row = await _row(db)
-    if row is None or row.logo_id is None:
+    old = getattr(row, f"{name}_id", None)
+    if row is None or old is None:
         return _read(row)
-    old = row.logo_id
-    row.logo_id = row.logo_media_type = row.logo_width = row.logo_height = None
+    _set_image(row, name, None, None)
     await db.commit()
-    await run_in_threadpool(storage.delete_file, logo_key(old))
+    await run_in_threadpool(storage.delete_file, image_key(old))
     return _read(row)

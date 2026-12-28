@@ -8,7 +8,9 @@ Interface translations that sit on top of the English messages in `apps/web/mess
 
 ## Install
 
-A platform admin can upload the file under **Settings → Language packs**. You can also install it on the server:
+These packs come with the app. A new install gets them, and every deploy updates an installed pack whose `version` is lower than the one here. An edited pack keeps its place only with a higher `version`. A pack an admin removed stays removed.
+
+For any other pack, or to put one back, a platform admin can upload the file under **Settings → Language packs**. You can also install it on the server:
 
 ```bash
 cd apps/api && python -m app.cli.language_pack install ../../language-packs/id.json
@@ -22,7 +24,7 @@ The API checks every message against the English one: it must be valid ICU and u
 
 When `en.json` changes:
 
-1. Run `make sync-messages`.
+1. Run `make sync-messages`. It also copies the packs into the API, so run it again after step 3.
 2. Translate the new or changed keys in the pack. Delete any keys English no longer has.
-3. Bump `version` in the pack.
+3. Bump `version` in the pack. Without that, deploys don't update installed copies.
 4. Run `pytest tests/test_language_pack_id.py -s` from `apps/api`. It prints the coverage.

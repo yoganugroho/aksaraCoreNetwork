@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import type { PortalJournal, PublicPublisher } from '@/lib/api';
 import { journalHref } from '@/lib/publisher';
+import LetterMark from '@/components/journal-site/LetterMark';
 import SiteImage from '@/components/journal-site/SiteImage';
 import StatusBadge from '@/components/journal-site/StatusBadge';
 import { FONT_PAIRS } from '@/components/journal-site/fonts';
@@ -74,9 +75,7 @@ export default function PublisherPortal({ publisher }: { publisher: PublicPublis
               className="h-10 w-auto max-w-[12rem] object-contain sm:h-12"
             />
           ) : (
-            <span className="min-w-0 font-serif text-base font-semibold leading-tight text-text line-clamp-2 sm:text-lg">
-              {name}
-            </span>
+            <LetterMark name={name} />
           )}
           <a href={platformHref('/login')} className="btn-ghost flex-shrink-0 text-sm">
             {t('signIn')}
@@ -85,14 +84,33 @@ export default function PublisherPortal({ publisher }: { publisher: PublicPublis
       </header>
 
       <main id="main" tabIndex={-1} className="focus:outline-none">
-        <section className="border-b border-border-subtle bg-surface">
-          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
-            <h1 className="max-w-3xl font-serif text-3xl font-semibold text-text sm:text-5xl">{name}</h1>
-            {publisher.about && (
-              <p className="mt-4 max-w-2xl whitespace-pre-line text-base text-text-muted sm:text-lg">{publisher.about}</p>
-            )}
-          </div>
-        </section>
+        {publisher.cover ? (
+          // The scrim keeps white text readable on any photo (see HeroCover)
+          <section className="relative isolate overflow-hidden bg-text">
+            <SiteImage
+              image={publisher.cover}
+              alt=""
+              eager
+              className="absolute inset-0 -z-10 h-full w-full object-cover"
+            />
+            <div aria-hidden className="absolute inset-0 -z-10 bg-black/60" />
+            <div className="mx-auto flex min-h-[18rem] max-w-6xl flex-col justify-end px-4 py-12 sm:min-h-[24rem] sm:px-8 sm:py-16">
+              <h1 className="max-w-3xl font-serif text-3xl font-semibold text-white sm:text-5xl">{name}</h1>
+              {publisher.about && (
+                <p className="mt-4 max-w-2xl whitespace-pre-line text-base text-white/85 sm:text-lg">{publisher.about}</p>
+              )}
+            </div>
+          </section>
+        ) : (
+          <section className="border-b border-border-subtle bg-surface">
+            <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
+              <h1 className="max-w-3xl font-serif text-3xl font-semibold text-text sm:text-5xl">{name}</h1>
+              {publisher.about && (
+                <p className="mt-4 max-w-2xl whitespace-pre-line text-base text-text-muted sm:text-lg">{publisher.about}</p>
+              )}
+            </div>
+          </section>
+        )}
 
         <section aria-labelledby="journals-title" className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
           <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-3">
