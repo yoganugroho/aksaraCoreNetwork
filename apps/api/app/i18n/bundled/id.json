@@ -2,7 +2,7 @@
   "format": 1,
   "locale": "id",
   "name": "Bahasa Indonesia",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "for_app": "1.1.x",
   "messages": {
     "auth": {
@@ -2199,6 +2199,7 @@
       "fillFirst": "Isi data berikut terlebih dahulu:",
       "hints": {
         "short_name": "2–20 huruf kecil, angka, dan tanda hubung. Digunakan di alamat publik dan nama berkas; tidak dapat diubah setelah jurnal memiliki naskah masuk.",
+        "lists": "Untuk membuat daftar, awali setiap baris dengan tanda hubung dan spasi (- ) atau angka (1. ). Halaman publik menampilkannya sebagai daftar yang menjorok.",
         "issn_print": "Contoh: 2049-3630",
         "contact_email": "Ditampilkan di halaman publik.",
         "review_guidelines": "Untuk mitra bestari dan asisten telaah. Tidak ditampilkan di halaman publik.",

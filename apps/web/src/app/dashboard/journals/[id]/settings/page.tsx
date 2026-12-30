@@ -63,7 +63,12 @@ function TextField({
     <div>
       <label htmlFor={field} className="block text-sm font-medium text-text mb-1">{t(field)}</label>
       {multiline ? (
-        <textarea {...props} rows={4} onChange={(e) => onChange(e.target.value)} />
+        <textarea
+          {...props}
+          rows={12} // where the browser can't size the box to its text
+          className={`${props.className} field-sizing-content max-h-[70vh] min-h-40`}
+          onChange={(e) => onChange(e.target.value)}
+        />
       ) : (
         <input {...props} type={type} onChange={(e) => onChange(e.target.value)} />
       )}
@@ -316,15 +321,15 @@ export default function JournalSettingsPage() {
           field="short_name" value={draft.short_name} onChange={(v) => set('short_name', v)} errors={e.profile} disabled={ro}
           hint={t('hints.short_name')}
         />
-        <TextField field="description" value={draft.description} onChange={(v) => set('description', v)} errors={e.profile} disabled={ro} multiline />
-        <TextField field="scope" value={draft.scope} onChange={(v) => set('scope', v)} errors={e.profile} disabled={ro} multiline />
+        <TextField field="description" value={draft.description} onChange={(v) => set('description', v)} errors={e.profile} disabled={ro} multiline hint={t('hints.lists')} />
+        <TextField field="scope" value={draft.scope} onChange={(v) => set('scope', v)} errors={e.profile} disabled={ro} multiline hint={t('hints.lists')} />
         <TextField field="publisher" value={draft.publisher} onChange={(v) => set('publisher', v)} errors={e.profile} disabled={ro} />
         <div className="grid sm:grid-cols-2 gap-4">
           <TextField field="issn_print" value={draft.issn_print} onChange={(v) => set('issn_print', v)} errors={e.profile} disabled={ro} hint={t('hints.issn_print')} />
           <TextField field="issn_online" value={draft.issn_online} onChange={(v) => set('issn_online', v)} errors={e.profile} disabled={ro} />
         </div>
         <TextField field="contact_email" type="email" value={draft.contact_email} onChange={(v) => set('contact_email', v)} errors={e.profile} disabled={ro} hint={t('hints.contact_email')} />
-        <TextField field="author_guidelines" value={draft.author_guidelines} onChange={(v) => set('author_guidelines', v)} errors={e.profile} disabled={ro} multiline />
+        <TextField field="author_guidelines" value={draft.author_guidelines} onChange={(v) => set('author_guidelines', v)} errors={e.profile} disabled={ro} multiline hint={t('hints.lists')} />
         <TextField
           field="review_guidelines" value={draft.review_guidelines} onChange={(v) => set('review_guidelines', v)} errors={e.profile} disabled={ro} multiline
           hint={t('hints.review_guidelines')}

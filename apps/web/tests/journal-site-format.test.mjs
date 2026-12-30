@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createTranslator } from 'next-intl';
 
-import { clip, issnLine, issueText, languageName, languages, summary } from '../src/components/journal-site/format.ts';
+import { clip, issnLine, issueText, languageName, languages, summary, textBlocks } from '../src/components/journal-site/format.ts';
 
 const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
 const t = createTranslator({ locale: 'en', messages, namespace: 'site' });
@@ -30,6 +30,17 @@ test('language names in the page language', () => {
 test('the summary falls back to the sentence it is given', () => {
   assert.equal(summary(j, t('summaryFallback', { journal: 'Eco' })), 'Eco, a peer-reviewed journal.');
   assert.equal(summary({ ...j, scope: 'Soil science' }, 'x'), 'Soil science');
+});
+
+test('typed lists become lists, everything else stays as typed', () => {
+  assert.deepEqual(textBlocks('Covers:\n\n- Soil\n\n• Water\nTypes\n1. Review\n3) Data\n\nA - b\n2020. Old\n\n-5 degrees\n'), [
+    { kind: 'text', text: 'Covers:' },
+    { kind: 'bullets', items: [{ text: 'Soil' }, { text: 'Water' }] },
+    { kind: 'text', text: 'Types' },
+    { kind: 'numbers', items: [{ text: 'Review', number: 1 }, { text: 'Data', number: 3 }] },
+    { kind: 'text', text: 'A - b\n2020. Old\n\n-5 degrees' },
+  ]);
+  assert.deepEqual(textBlocks('  '), []);
 });
 
 test('long text is cut to the limit, short text is left alone', () => {

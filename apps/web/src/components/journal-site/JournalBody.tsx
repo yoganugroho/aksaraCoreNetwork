@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { PublicJournal } from '@/lib/api';
+import JournalText from './JournalText';
 import { guidelinesExcerpt, journalPath } from './nav';
 
 function Prose({ id, title, body }: { id: string; title: string; body: string | null }) {
@@ -8,7 +9,7 @@ function Prose({ id, title, body }: { id: string; title: string; body: string | 
   return (
     <section aria-labelledby={id} className="py-8 first:pt-0">
       <h2 id={id} className="font-serif text-2xl font-semibold text-text">{title}</h2>
-      <p className="mt-3 max-w-prose whitespace-pre-wrap text-base leading-relaxed text-text">{body}</p>
+      <JournalText body={body} className="mt-3" />
     </section>
   );
 }
@@ -21,7 +22,7 @@ function GuidelinesTeaser({ body, href }: { body: string | null; href: string })
   return (
     <section aria-labelledby="guidelines" className="py-8 first:pt-0">
       <h2 id="guidelines" className="font-serif text-2xl font-semibold text-text">{t('nav.guidelines')}</h2>
-      <p className="mt-3 max-w-prose whitespace-pre-wrap text-base leading-relaxed text-text">{excerpt.text}</p>
+      <JournalText body={excerpt.text} className="mt-3" />
       {excerpt.more && (
         <Link href={href} className="link mt-3 inline-block text-sm font-medium">
           {t('body.readGuidelines')}

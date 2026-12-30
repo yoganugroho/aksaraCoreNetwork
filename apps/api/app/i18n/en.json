@@ -2193,6 +2193,7 @@
     "fillFirst": "Fill these in first:",
     "hints": {
       "short_name": "2–20 lowercase letters, digits and hyphens. Used in the public address and file names; it can’t change once the journal has a submission.",
+      "lists": "To make a list, start each line with a dash and a space (- ) or a number (1. ). The public page shows it as an indented list.",
       "issn_print": "For example 2049-3630",
       "contact_email": "Shown on the public page.",
       "review_guidelines": "For reviewers and the review assistant. Not shown on the public page.",

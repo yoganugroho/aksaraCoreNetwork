@@ -14,6 +14,28 @@ export function clip(text: string, max = 160): string {
   return text.length > max ? `${text.slice(0, max - 3).trimEnd()}...` : text;
 }
 
+export type TextBlock =
+  | { kind: 'text'; text: string }
+  | { kind: 'bullets' | 'numbers'; items: { text: string; number?: number }[] };
+
+/** Plain text split into paragraphs and lists: a line starting with "- "
+ * (also –, • or *) is a bullet, one starting with "1. " or "1) " is numbered. */
+export function textBlocks(body: string): TextBlock[] {
+  const blocks: TextBlock[] = [];
+  for (const line of body.split(/\r?\n/)) {
+    const [, number, text] = /^\s*(?:[-–•*]|(\d{1,2})[.)])\s+(\S.*)$/.exec(line) ?? [];
+    const last = blocks.at(-1);
+    if (text) {
+      const kind = number ? 'numbers' : 'bullets';
+      const item = number ? { text, number: Number(number) } : { text };
+      if (last?.kind === kind) last.items.push(item);
+      else blocks.push({ kind, items: [item] });
+    } else if (last?.kind === 'text') last.text += `\n${line}`;
+    else if (line.trim()) blocks.push({ kind: 'text', text: line });
+  }
+  return blocks.map((b) => (b.kind === 'text' ? { ...b, text: b.text.trimEnd() } : b));
+}
+
 /** Short description for the hero and for meta tags; `fallback` when the
  * journal has written none (site.summaryFallback). */
 export function summary(j: PublicJournal, fallback: string, max = 160): string {
