@@ -18,6 +18,7 @@ import json
 import secrets
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,14 +30,16 @@ from app.demo.accounts import (
     DEMO_JOURNAL_ID,
     SAMPLE_JOURNAL_SHORT_NAME,
 )
+from app.journal_setup.branding import process_image
 from app.models import JournalMembership, User
 from app.models.ai_run import AIRun, AIRunStatus, Audience, Disposition
 from app.models.contributor import Contributor
 from app.models.decision import Decision
 from app.models.domain_event import ActorType
 from app.models.file import File, FileComponent, FileStage
-from app.models.journal import Journal
+from app.models.journal import Journal, SiteTemplate
 from app.models.journal_membership import RoleEnum
+from app.models.journal_site import AssetKind, JournalAsset
 from app.models.manuscript import EditorialState, Manuscript
 from app.models.manuscript_text import ManuscriptText
 from app.models.manuscript_version import ManuscriptVersion
@@ -61,6 +64,7 @@ MANAGER = ACCOUNTS["journal_manager"].user_id
 RESEARCHER = ACCOUNTS["user"].user_id
 
 PDF = "application/pdf"
+IMAGES = Path(__file__).with_name("images")
 
 
 def sample_pdf(title: str) -> bytes:
@@ -485,6 +489,32 @@ async def _issue(db: AsyncSession, storage, now: datetime) -> None:
         )
 
 
+# ── Logo and cover ──────────────────────────────────────────────────────────
+
+
+def _branding(db: AsyncSession, storage) -> None:
+    for kind in (AssetKind.LOGO, AssetKind.COVER):
+        data = (IMAGES / f"{kind.value.lower()}.webp").read_bytes()
+        image = process_image(data, kind)
+        # Fixed, so a page the web app cached before a reset still finds them
+        asset_id = uuid.uuid5(_NAMESPACE, f"asset:{kind.value}")
+        key = f"journals/{DEMO_JOURNAL_ID}/branding/{asset_id}"
+        storage.upload(key, io.BytesIO(image.data), image.media_type)
+        db.add(
+            JournalAsset(
+                id=asset_id,
+                journal_id=DEMO_JOURNAL_ID,
+                kind=kind,
+                storage_key=key,
+                media_type=image.media_type,
+                width=image.width,
+                height=image.height,
+                size=len(image.data),
+                created_by=MANAGER,
+            )
+        )
+
+
 # ── Entry points ────────────────────────────────────────────────────────────
 
 
@@ -517,9 +547,11 @@ async def seed(db: AsyncSession, storage) -> bool:
                 primary_language="en",
                 default_license="CC-BY-4.0",
                 open_for_submissions=True,
+                site_template=SiteTemplate.COVER,
             )
         )
         await db.flush()
+        _branding(db, storage)
         await _issue(db, storage, now)
         await _pipeline(db, storage, now)
 

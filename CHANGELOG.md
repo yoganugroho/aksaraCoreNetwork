@@ -16,6 +16,7 @@ The project uses one version for the whole repository (API and web).
 - Bahasa Indonesia now comes with the app. A new install has it ready to choose under Settings → Interface language, and each deploy updates an installed pack that is older than the one in the release. English stays the default. A pack you remove stays removed.
 - Journal pages now show the publisher in the footer: "Published by" and the logo from Settings → Publisher portal, linked to the portal. Without a logo it shows the name. It replaces the © line, which stays only on journals whose own settings name a different publisher.
 - The footer of every journal page now shows the journal's license, with a link to its text, once one is set in the journal's settings.
+- The public demo's sample journal now has a logo and a cover picture, and uses the Cover template, so visitors see what a branded journal site looks like. On a running demo they appear after the next reset.
 
 ### Changed
 
@@ -73,6 +74,7 @@ The project uses one version for the whole repository (API and web).
 - The limit of 60 article PDFs a minute is now per reader. All readers shared it, and the next one was told the PDF was not found; a reader over the limit now gets "too many requests".
 - Every event now reads as words instead of an internal code such as `pool_connector.job.posted`. A manuscript's History covers reviewer pool jobs, reviewer invitations and reviews, decisions ("Eve sent the decision: minor revision"), copyediting, proofs and publishing. A journal's Activity page covers settings changes (journal, AI policy, APC and payment details, indexing), AI providers, Crossref and DOAJ deposits, OJS imports, issues and reviewer pool updates.
 - A journal's AI review guidelines are no longer sent to every signed-in user. In the dashboard's journal lists, only platform admins, the journal's staff and its reviewers see them. Assigned reviewers still see them in the reviewer portal.
+- In dark mode, the "Open for submissions" badge on a journal's cover photo can be read. Before, it was pale green on white.
 
 ### Data and schema
 

@@ -27,7 +27,7 @@ export default function HeroCover({ journal }: { journal: PublicJournal }) {
         )}
         <h1 className="mt-2 max-w-3xl font-serif text-3xl font-semibold text-white sm:text-5xl">{journal.name}</h1>
         <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-white/85">
-          <span className="rounded-full bg-white">
+          <span className="rounded-full bg-surface">
             <StatusBadge open={journal.open_for_submissions} />
           </span>
           {issn && <span className="tabular-nums">{issn}</span>}

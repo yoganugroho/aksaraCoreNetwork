@@ -21,6 +21,7 @@ from app.main import create_app
 from app.models import JournalMembership, User
 from app.models.ai_run import AIRun
 from app.models.journal import Journal
+from app.models.journal_site import JournalAsset
 from app.models.manuscript import Manuscript
 from app.models.pool import ConnectionStatus, JournalPoolConnection, PoolSettings
 from app.models.publishing import Article
@@ -201,6 +202,15 @@ async def test_readers_see_the_published_issue_and_pdf(ac, seeded):
     assert pdf.content.startswith(b"%PDF")
 
 
+async def test_the_sample_journal_shows_its_logo_and_cover(ac, seeded):
+    site = (await ac.get("/public/journals/jos")).json()["site"]
+    assert site["template"] == "COVER"
+    for name in ("logo", "cover"):
+        image = await ac.get(site[name]["url"])
+        assert image.status_code == 200, image.text
+        assert image.headers["content-type"] == "image/webp"
+
+
 async def test_each_demo_role_signs_in_after_seeding(ac, seeded, monkeypatch):
     monkeypatch.setattr(settings, "feature_demo_mode", True)
     for role in ACCOUNTS:
@@ -218,6 +228,7 @@ async def test_wipe_and_reseed_keeps_the_demo_ids(db_session, storage, seeded):
     )
     await db_session.commit()
     storage.objects["journals/x/uploaded-by-a-visitor"] = b"junk"
+    images = set(await db_session.scalars(select(JournalAsset.id)))
 
     await demo_seed.wipe(db_session, storage)
     db_session.expunge_all()
@@ -227,6 +238,8 @@ async def test_wipe_and_reseed_keeps_the_demo_ids(db_session, storage, seeded):
     assert await demo_seed.seed(db_session, storage) is True
     assert await db_session.get(User, RESEARCHER) is not None
     assert await db_session.get(Journal, DEMO_JOURNAL_ID) is not None
+    assert len(images) == 2
+    assert set(await db_session.scalars(select(JournalAsset.id))) == images
     assert (
         await db_session.scalar(
             select(func.count()).where(User.email == "visitor@example.org")

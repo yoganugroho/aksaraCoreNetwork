@@ -1,6 +1,6 @@
 {
   "name": "aksara-core-web",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "packageManager": "pnpm@12.16.1",
   "scripts": {
