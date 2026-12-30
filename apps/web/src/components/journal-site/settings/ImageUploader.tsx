@@ -72,7 +72,7 @@ export default function ImageUploader({
               width={asset.width}
               height={asset.height}
               alt={t('image.current', { label })}
-              className={`h-full w-full ${kind === 'COVER' ? 'object-cover' : 'object-contain p-1'}`}
+              className={`h-full w-full ${kind === 'COVER' ? 'object-cover' : 'logo-plate object-contain p-1'}`}
             />
           ) : (
             <span className="text-xs text-text-subtle">{t('image.none')}</span>

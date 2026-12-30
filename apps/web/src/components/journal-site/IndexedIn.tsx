@@ -47,7 +47,7 @@ export default function IndexedIn({ indexers }: { indexers: PublicIndexer[] }) {
                 className={`flex h-16 min-w-[7rem] items-center justify-center rounded-md border border-border-subtle bg-surface px-4 transition-colors hover:border-border ${FOCUS}`}
               >
                 {x.logo ? (
-                  <SiteImage image={x.logo} alt={x.name} className="h-10 w-auto max-w-[9rem] object-contain" />
+                  <SiteImage image={x.logo} alt={x.name} className="logo-plate h-10 w-auto max-w-[9rem] object-contain" />
                 ) : (
                   <span className="text-sm font-semibold text-text">{x.name}</span>
                 )}

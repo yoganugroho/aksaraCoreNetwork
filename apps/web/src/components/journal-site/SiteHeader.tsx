@@ -29,7 +29,7 @@ export default function SiteHeader({
               image={journal.site.logo}
               alt={t('logoAlt', { journal: journal.name })}
               eager
-              className="h-10 w-auto max-w-[12rem] object-contain sm:h-12"
+              className="logo-plate h-10 w-auto max-w-[min(100%,12rem)] object-contain object-left sm:h-20 sm:max-w-[min(100%,20rem)]"
             />
           ) : nameInHero ? (
             <>

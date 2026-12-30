@@ -471,3 +471,9 @@
   :root:not([data-theme="light"]) .logo-light { display: none; }
   :root:not([data-theme="light"]) .logo-dark { display: block; }
 }
+
+/* An uploaded logo has one file, drawn for a light page: on dark it sits on a white plate. */
+:root[data-theme="dark"] .logo-plate { background: white; border-radius: 0.375rem; padding: 0.25rem; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .logo-plate { background: white; border-radius: 0.375rem; padding: 0.25rem; }
+}

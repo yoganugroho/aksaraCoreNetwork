@@ -83,7 +83,7 @@ export default function IndexerEditor({
             ) : (
               <li key={x.id} className="flex items-center gap-3 py-3">
                 {x.logo ? (
-                  <img src={assetSrc(x.logo.url)} width={x.logo.width} height={x.logo.height} alt="" className="h-10 w-16 flex-shrink-0 object-contain" />
+                  <img src={assetSrc(x.logo.url)} width={x.logo.width} height={x.logo.height} alt="" className="logo-plate h-10 w-16 flex-shrink-0 object-contain" />
                 ) : (
                   <span aria-hidden className="h-10 w-16 flex-shrink-0 rounded bg-surface-sunken" />
                 )}

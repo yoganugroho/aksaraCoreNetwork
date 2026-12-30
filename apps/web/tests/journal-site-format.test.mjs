@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createTranslator } from 'next-intl';
 
-import { issnLine, issueText, languageName, languages, summary } from '../src/components/journal-site/format.ts';
+import { clip, issnLine, issueText, languageName, languages, summary } from '../src/components/journal-site/format.ts';
 
 const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
 const t = createTranslator({ locale: 'en', messages, namespace: 'site' });
@@ -30,6 +30,12 @@ test('language names in the page language', () => {
 test('the summary falls back to the sentence it is given', () => {
   assert.equal(summary(j, t('summaryFallback', { journal: 'Eco' })), 'Eco, a peer-reviewed journal.');
   assert.equal(summary({ ...j, scope: 'Soil science' }, 'x'), 'Soil science');
+});
+
+test('long text is cut to the limit, short text is left alone', () => {
+  assert.equal(clip('Soil science'), 'Soil science');
+  assert.equal(clip('a'.repeat(160)).length, 160);
+  assert.equal(clip('a'.repeat(161)), `${'a'.repeat(157)}...`);
 });
 
 test('language names in the page language', () => {

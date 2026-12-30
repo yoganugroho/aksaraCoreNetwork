@@ -15,6 +15,10 @@ The project uses one version for the whole repository (API and web).
 
 ### Changed
 
+- Uploaded logos are larger on computers, up to 320 × 80 px instead of 192 × 48, on the publisher portal and on journal sites. On phones the portal's logo is a little larger too.
+- On a publisher portal with a cover photo, the "About" text now sits below the photo instead of on top of it, so it stays readable whatever the picture. The name stays on the photo.
+- Sharing a link to the publisher portal now shows its cover photo, and a description cut to 160 characters.
+- On the publisher portal, each journal has an arrow and changes colour under the mouse, and the contact links in the footer are larger.
 - Emails now use your `MAIL_FROM_NAME` in their subjects and text, not only as the sender's name. Before, they always said "Aksara Core Network".
 - A journal's home page and the publisher portal no longer show the name twice at the top. Without a logo, the header now shows a small letter mark, and the name appears once, below it. Other journal pages keep the name in the header.
 - The logo and cover photo settings, for journals and for the publisher portal, now say which size works best: 800 × 200 px (4:1) for a logo and 2400 × 800 px (3:1) for a cover.
@@ -36,6 +40,8 @@ The project uses one version for the whole repository (API and web).
 
 ### Fixed
 
+- The footer of the publisher portal and of journal sites stays at the bottom of the window on short pages. Before, it floated in the middle with empty space below it.
+- Uploaded logos can be read in dark mode, on public pages and in the settings previews: they now sit on a white plate. Before, a dark logo almost disappeared into the dark page.
 - A language pack you just installed can be chosen under Settings → Interface language straight away. Before, the list could go on saying no other languages were installed for up to five minutes, even after reloading the page.
 - Two people acting on the same manuscript at the same moment can no longer undo each other. Before, two editors starting a review together could open two rounds, and reopening a round could overwrite a decision that had just been sent. The second person is now told the step is no longer possible.
 - A review can no longer be submitted and cancelled at the same moment. Before, both worked, and a finished review could end up cancelled. The second person is now refused.

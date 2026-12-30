@@ -27,7 +27,7 @@ export default function SiteShell({
   const hasAccent = Object.keys(accent).length > 0;
   return (
     <div
-      className={`journal-site ${preview ? '' : 'min-h-dvh'} bg-bg ${FONT_PAIRS[journal.site.font].className}`}
+      className={`journal-site ${preview ? '' : 'flex min-h-dvh flex-col'} bg-bg ${FONT_PAIRS[journal.site.font].className}`}
       data-accent={hasAccent ? '' : undefined}
       style={accent as CSSProperties}
     >
@@ -43,7 +43,7 @@ export default function SiteShell({
       {preview ? (
         <div>{children}</div>
       ) : (
-        <main id="main" tabIndex={-1} className="focus:outline-none">
+        <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
           {children}
         </main>
       )}

@@ -129,7 +129,7 @@ export default function PublisherSettingsCard() {
             <SiteImage
               image={saved[name]}
               alt=""
-              className={name === 'cover' ? 'h-full w-full object-cover' : 'max-h-full w-auto object-contain'}
+              className={name === 'cover' ? 'h-full w-full object-cover' : 'logo-plate max-h-full w-auto object-contain'}
             />
           ) : (
             <span className="text-xs text-text-subtle">{t(`${name}None`)}</span>

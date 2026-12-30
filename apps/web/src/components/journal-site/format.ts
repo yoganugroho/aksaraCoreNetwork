@@ -9,11 +9,15 @@ export function languageName(tag: string, locale: string): string {
   }
 }
 
+/** Text cut to `max` characters, for meta tags. */
+export function clip(text: string, max = 160): string {
+  return text.length > max ? `${text.slice(0, max - 3).trimEnd()}...` : text;
+}
+
 /** Short description for the hero and for meta tags; `fallback` when the
  * journal has written none (site.summaryFallback). */
 export function summary(j: PublicJournal, fallback: string, max = 160): string {
-  const text = j.description || j.scope || fallback;
-  return text.length > max ? `${text.slice(0, max - 3).trimEnd()}...` : text;
+  return clip(j.description || j.scope || fallback, max);
 }
 
 /** The journal's ISSNs, print first; the component words each (site.issnKind). */
