@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict
 from app.models.journal import BlindMode, SiteFont, SiteTemplate
 from app.schemas.apc_settings import PublicApc
 from app.schemas.journal_site import PublicBoardMember, PublicIndexer, PublicSite
+from app.schemas.publisher import JournalPublisher
 
 
 class JournalSettings(BaseModel):
@@ -148,4 +149,5 @@ class PublicJournal(BaseModel):
     indexers: list[PublicIndexer]
     custom_domain: str | None
     has_issues: bool
+    published_by: JournalPublisher | None  # the install's publisher, for the footer
     apc: PublicApc | None  # APC prices and how to pay; None when not set

@@ -15,6 +15,14 @@ class PortalJournal(BaseModel):
     logo: PublicImage | None
 
 
+class JournalPublisher(BaseModel):
+    """The install's publisher, as the footer of a journal's pages shows it."""
+
+    name: str
+    home_page: HomePage  # where the portal is: `/` or `/journals`
+    logo: PublicImage | None
+
+
 class PublisherRead(BaseModel):
     """GET/PATCH /admin/publisher; defaults when nothing was saved yet."""
 

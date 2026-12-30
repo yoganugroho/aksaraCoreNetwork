@@ -4,6 +4,7 @@
 import { useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { apiErrorMessage, journalSiteApi, type AssetKind, type SiteAsset } from '@/lib/api';
+import ImageTips from '../ImageTips';
 import { assetSrc } from '../links';
 
 /** Upload, replace or remove one branding image (logo or cover). */
@@ -106,6 +107,7 @@ export default function ImageUploader({
       {error && (
         <p id={`${inputId}-error`} role="alert" className="mt-2 text-sm text-danger">{error}</p>
       )}
+      {canEdit && <ImageTips kind={kind} />}
     </div>
   );
 }

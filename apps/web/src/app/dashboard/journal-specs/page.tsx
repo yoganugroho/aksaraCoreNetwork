@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { apiErrorMessage, isSuperAdmin, journalsApi, JournalRead } from '@/lib/api';
 import { canEditJournal, canViewActivity, canViewAILedger, canViewStaff } from '@/lib/journalAccess';
 import { useAuth } from '@/contexts/AuthContext';
-import { PlusIcon, TrashIcon, PencilIcon, BookOpenIcon, UsersIcon, ClockIcon, Cog6ToothIcon, CpuChipIcon } from '@heroicons/react/24/outline';
+import { PlusIcon, TrashIcon, PencilIcon, BookOpenIcon, UsersIcon, ClockIcon, Cog6ToothIcon, CpuChipIcon, GlobeAltIcon } from '@heroicons/react/24/outline';
 
 // Journal review guidelines feed every reviewer's AI prompts, so the API
 // lets only platform admins create or delete journals, and only admins or
@@ -16,6 +16,7 @@ import { PlusIcon, TrashIcon, PencilIcon, BookOpenIcon, UsersIcon, ClockIcon, Co
 export default function JournalSpecsPage() {
   const { user } = useAuth();
   const t = useTranslations('journalSpecs');
+  const tSections = useTranslations('journal.sections');
   const isAdmin = isSuperAdmin(user);
   const [journals, setJournals] = useState<JournalRead[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -233,7 +234,7 @@ export default function JournalSpecsPage() {
         <div className="space-y-4">
           {journals.map((journal) => (
             <div key={journal.id} className="card p-5">
-              <div className="flex items-start justify-between">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <h3 className="font-semibold text-lg text-text">{journal.name}</h3>
                   
@@ -253,7 +254,7 @@ export default function JournalSpecsPage() {
                 </div>
 
                 {(canViewStaff(user, journal.id) || canEditJournal(user, journal.id)) && (
-                  <div className="flex items-center gap-2 ml-4 flex-shrink-0">
+                  <div className="-ml-2 flex flex-wrap items-center gap-2 sm:ml-4 sm:flex-shrink-0">
                     {canViewStaff(user, journal.id) && (
                       <Link
                         href={`/dashboard/journals/${journal.id}/staff`}
@@ -271,6 +272,16 @@ export default function JournalSpecsPage() {
                         title={t('settings')}
                       >
                         <Cog6ToothIcon className="w-4 h-4 text-text-subtle hover:text-text transition-colors" />
+                      </Link>
+                    )}
+
+                    {canViewStaff(user, journal.id) && (
+                      <Link
+                        href={`/dashboard/journals/${journal.id}/site`}
+                        className="btn-ghost text-xs px-2 py-2"
+                        title={tSections('site')}
+                      >
+                        <GlobeAltIcon className="w-4 h-4 text-text-subtle hover:text-text transition-colors" />
                       </Link>
                     )}
 

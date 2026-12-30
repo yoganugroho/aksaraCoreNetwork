@@ -14,8 +14,11 @@ import PoweredBy from '@/components/PoweredBy';
 function JournalRow({ journal }: { journal: PortalJournal }) {
   const t = useTranslations('publisher.portal');
   return (
-    <li className="group relative grid grid-cols-[3.5rem_minmax(0,1fr)_auto] gap-4 py-6 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:gap-6">
-      <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-md border border-border-subtle bg-surface sm:h-[4.5rem] sm:w-[4.5rem]">
+    <li className="group relative grid grid-cols-[minmax(0,1fr)_auto] gap-4 py-6 sm:grid-cols-[12rem_minmax(0,1fr)_auto] sm:gap-6">
+      {/* Wide, for the 4:1 logos the settings ask for; above the name on phones */}
+      <div
+        className={`col-span-full flex h-14 items-center justify-center overflow-hidden rounded-md border border-border-subtle bg-surface sm:col-span-1 sm:h-[4.5rem] sm:w-full ${journal.logo ? 'w-48' : 'w-14'}`}
+      >
         {journal.logo ? (
           <SiteImage image={journal.logo} alt="" className="logo-plate h-full w-full object-contain p-1" />
         ) : (
@@ -174,7 +177,7 @@ export default function PublisherPortal({ publisher }: { publisher: PublicPublis
               </p>
             )}
           </div>
-          <PoweredBy href="https://aksara.science" />
+          <PoweredBy />
         </div>
       </footer>
     </div>

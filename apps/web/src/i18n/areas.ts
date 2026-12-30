@@ -16,9 +16,9 @@ export const SERVER_ONLY = ['landing'];
 /** An area (a folder under src/app with its own layout) and the namespaces its
  * client components need besides the shared ones. */
 export const AREAS: Record<string, string[]> = {
-  'dashboard/settings': ['settings', 'testEmail', 'pool', 'publisher'],
+  'dashboard/settings': ['settings', 'testEmail', 'pool', 'publisher', 'imageTips'],
   // The site settings preview renders the public site's components in the browser
-  'dashboard/journals/[id]/site': ['site', 'siteSettings'],
+  'dashboard/journals/[id]/site': ['site', 'siteSettings', 'imageTips'],
   // The author's pages (L5)
   'dashboard/(home)': ['manuscripts'],
   'dashboard/submit': ['submissions', 'manuscripts', 'ai'],

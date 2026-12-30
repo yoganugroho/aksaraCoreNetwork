@@ -24,7 +24,12 @@ from app.models.journal import Journal
 from app.models.journal_site import AssetKind, JournalAsset
 from app.models.publisher import HomePage, PublisherProfile
 from app.schemas.journal_site import PublicImage
-from app.schemas.publisher import PortalJournal, PublicPublisher, PublisherRead
+from app.schemas.publisher import (
+    JournalPublisher,
+    PortalJournal,
+    PublicPublisher,
+    PublisherRead,
+)
 from app.services.storage_service import StorageService
 
 _EMAIL = TypeAdapter(EmailStr)
@@ -178,6 +183,21 @@ async def public_view(db: AsyncSession) -> PublicPublisher:
             )
             for j in journals
         ],
+    )
+
+
+async def of_journal(
+    db: AsyncSession, journal_publisher: str | None
+) -> JournalPublisher | None:
+    """The install's publisher; None without a name, or if the journal names another."""
+    row = await _row(db)
+    if row is None or not row.name:
+        return None
+    named = (journal_publisher or "").strip()
+    if named and named.casefold() != row.name.casefold():
+        return None
+    return JournalPublisher(
+        name=row.name, home_page=row.home_page, logo=_image(row, "logo")
     )
 
 

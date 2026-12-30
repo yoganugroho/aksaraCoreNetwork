@@ -17,6 +17,7 @@ from app.journal_setup.catalog import ASSISTANTS, LICENSES
 from app.journal_setup.service import ai_policy_summary, get_journal_settings
 from app.models.journal import Journal
 from app.models.publishing import Issue
+from app.publisher import service as publisher
 from app.schemas.journal_settings import OpenJournal, PublicAIPolicy, PublicJournal
 from app.services.storage_service import open_for_download
 
@@ -69,6 +70,7 @@ async def _public(db: AsyncSession, journal: Journal | None) -> PublicJournal:
         board=board,
         indexers=indexers,
         custom_domain=journal.custom_domain,
+        published_by=await publisher.of_journal(db, s.publisher),
         apc=apc_settings.public(await apc_settings.get(db, journal.id)),
         has_issues=bool(
             await db.scalar(

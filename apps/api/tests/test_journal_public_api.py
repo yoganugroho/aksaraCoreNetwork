@@ -15,6 +15,7 @@ from app.main import create_app
 from app.models.journal import BlindMode, Journal
 from app.models.journal_apc_settings import JournalApcSettings
 from app.models.journal_membership import JournalMembership, RoleEnum
+from app.models.publisher import HomePage, PublisherProfile
 from app.models.user import User
 from app.schemas.journal_settings import PublicJournal
 
@@ -142,6 +143,7 @@ PUBLIC_FIELDS = {
     "board",  # editorial board entries typed by the manager (R9)
     "indexers",  # "Indexed in" badges typed by the manager
     "custom_domain",  # the journal's own host, already public by nature (R10)
+    "published_by",  # the install's publisher, public on its portal
     "apc",  # APC prices and how to pay, typed by the manager; None when unset
 }
 AI_SUMMARY_FIELDS = {
@@ -185,6 +187,25 @@ async def test_public_page_without_sign_in(client, journal):
         "cover": None,
     }
     assert body["board"] == []
+
+
+async def test_published_by_never_credits_another_publisher(
+    client, journal, db_session
+):
+    async def published_by():
+        return (await client.get("/public/journals/eco")).json()["published_by"]
+
+    assert await published_by() is None  # no publisher profile yet
+    db_session.add(PublisherProfile(id=1, name="Eco Press", home_page=HomePage.PORTAL))
+    await db_session.commit()
+    shown = {"name": "Eco Press", "home_page": "PORTAL", "logo": None}
+    assert await published_by() == shown
+    await _set(db_session, journal, publisher=" eco press ")
+    assert await published_by() == shown
+    await _set(db_session, journal, publisher=None)
+    assert await published_by() == shown
+    await _set(db_session, journal, publisher="Other Press")
+    assert await published_by() is None
 
 
 async def test_public_page_leaks_nothing_private(client, journal):

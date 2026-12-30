@@ -165,6 +165,7 @@
     "journalNotFound": "Journal not found",
     "summaryFallback": "{journal}, a peer-reviewed journal.",
     "logoAlt": "{journal} logo",
+    "publishedBy": "Published by",
     "poweredBy": "Powered by",
     "issn": "ISSN {issns}",
     "issnKind": "{issn} ({kind, select, print {print} other {online}})",
@@ -2294,7 +2295,7 @@
       "logo": "Logo",
       "logoHelp": "Shown in the header instead of the journal name. Recommended: 800 × 200 px (4:1) with a transparent background. PNG, JPEG or WebP, up to 1 MB.",
       "cover": "Cover photo",
-      "coverHelp": "Used by the Cover template, behind the journal name. Recommended: 2400 × 800 px (3:1). The edges are cropped to fit the screen, so keep the subject in the centre. PNG, JPEG or WebP, up to 5 MB; text is kept readable with a dark overlay.",
+      "coverHelp": "Used by the Cover template, behind the journal name. Recommended: 2400 × 800 px (3:1). PNG, JPEG or WebP, up to 5 MB.",
       "preview": "Preview",
       "newTabNote": "(opens in a new tab)"
     },
@@ -3161,7 +3162,7 @@
       "logoReplace": "Replace logo",
       "logoRemove": "Remove logo",
       "cover": "Cover photo",
-      "coverHelp": "Shown behind the publisher name. Recommended: 2400 × 800 px (3:1). The edges are cropped to fit the screen, so keep the subject in the centre. PNG, JPEG or WebP, up to 5 MB; text is kept readable with a dark overlay.",
+      "coverHelp": "Shown behind the publisher name, and as the picture when someone shares the portal's link. Recommended: 2400 × 800 px (3:1). PNG, JPEG or WebP, up to 5 MB.",
       "coverNone": "No cover yet",
       "coverUpload": "Upload cover",
       "coverReplace": "Replace cover",
@@ -3173,6 +3174,21 @@
       "loadFailed": "Couldn't load the publisher details",
       "saveFailed": "Couldn't save the publisher details",
       "uploadFailed": "Couldn't upload the image"
+    }
+  },
+  "imageTips": {
+    "title": "What works best",
+    "logo": {
+      "crop": "Crop away the empty space around it. Empty edges make the logo look smaller.",
+      "wide": "Use a wide version, with the symbol on the left and the name beside it. A square or tall logo shows smaller.",
+      "simple": "Keep it simple. It shows at 320 × 80 px at most, so a slogan or web address is too small to read.",
+      "dark": "Use dark or coloured letters. White letters can't be seen, because the logo always sits on a light background."
+    },
+    "cover": {
+      "centre": "Keep the subject in the middle. Wide screens cut off the top and bottom, and phones cut off the sides. In a 2400 × 800 px picture, the middle 1000 × 400 px nearly always shows.",
+      "corner": "Keep the lower left calm. The name is written there, so avoid faces, bright lines and small details.",
+      "noText": "Leave out text and logos. They can be cut off, and they compete with the name.",
+      "bright": "Choose a bright picture with large, clear shapes. A dark layer over it keeps the name readable, but makes a dark picture almost black."
     }
   }
 }

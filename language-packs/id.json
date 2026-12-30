@@ -2,7 +2,7 @@
   "format": 1,
   "locale": "id",
   "name": "Bahasa Indonesia",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "for_app": "1.1.x",
   "messages": {
     "auth": {
@@ -171,6 +171,7 @@
       "journalNotFound": "Jurnal tidak ditemukan",
       "summaryFallback": "{journal}, jurnal bertelaah sejawat.",
       "logoAlt": "Logo {journal}",
+      "publishedBy": "Diterbitkan oleh",
       "poweredBy": "Didukung oleh",
       "issn": "ISSN {issns}",
       "issnKind": "{issn} ({kind, select, print {cetak} other {daring}})",
@@ -2300,7 +2301,7 @@
         "logo": "Logo",
         "logoHelp": "Ditampilkan di kepala halaman sebagai pengganti nama jurnal. Disarankan: 800 × 200 px (4:1) dengan latar transparan. PNG, JPEG, atau WebP, hingga 1 MB.",
         "cover": "Foto sampul",
-        "coverHelp": "Digunakan oleh templat Sampul, di belakang nama jurnal. Disarankan: 2400 × 800 px (3:1). Bagian tepi dipotong mengikuti ukuran layar, jadi letakkan objek utama di tengah. PNG, JPEG, atau WebP, hingga 5 MB; teks tetap terbaca dengan lapisan gelap.",
+        "coverHelp": "Digunakan oleh templat Sampul, di belakang nama jurnal. Disarankan: 2400 × 800 px (3:1). PNG, JPEG, atau WebP, hingga 5 MB.",
         "preview": "Pratinjau",
         "newTabNote": "(terbuka di tab baru)"
       },
@@ -3167,7 +3168,7 @@
         "logoReplace": "Ganti logo",
         "logoRemove": "Hapus logo",
         "cover": "Foto sampul",
-        "coverHelp": "Ditampilkan di belakang nama penerbit. Disarankan: 2400 × 800 px (3:1). Bagian tepi dipotong mengikuti ukuran layar, jadi letakkan objek utama di tengah. PNG, JPEG, atau WebP, hingga 5 MB; teks tetap terbaca dengan lapisan gelap.",
+        "coverHelp": "Ditampilkan di belakang nama penerbit, dan sebagai gambar saat tautan portal dibagikan. Disarankan: 2400 × 800 px (3:1). PNG, JPEG, atau WebP, hingga 5 MB.",
         "coverNone": "Belum ada sampul",
         "coverUpload": "Unggah sampul",
         "coverReplace": "Ganti sampul",
@@ -3179,6 +3180,21 @@
         "loadFailed": "Rincian penerbit tidak dapat dimuat",
         "saveFailed": "Rincian penerbit tidak dapat disimpan",
         "uploadFailed": "Gambar tidak dapat diunggah"
+      }
+    },
+    "imageTips": {
+      "title": "Kiat agar hasilnya bagus",
+      "logo": {
+        "crop": "Potong ruang kosong di sekelilingnya. Tepi yang kosong membuat logo tampak lebih kecil.",
+        "wide": "Gunakan versi melebar, dengan simbol di kiri dan nama di sampingnya. Logo yang persegi atau tinggi tampil lebih kecil.",
+        "simple": "Buat sederhana. Logo tampil paling besar 320 × 80 px, jadi slogan atau alamat situs terlalu kecil untuk dibaca.",
+        "dark": "Gunakan huruf gelap atau berwarna. Huruf putih tidak terlihat karena logo selalu berada di latar terang."
+      },
+      "cover": {
+        "centre": "Letakkan objek utama di tengah. Layar lebar memotong bagian atas dan bawah, sedangkan ponsel memotong sisi kiri dan kanan. Pada gambar 2400 × 800 px, area 1000 × 400 px di tengah hampir selalu terlihat.",
+        "corner": "Biarkan bagian kiri bawah tetap polos. Nama ditulis di sana, jadi hindari wajah, garis terang, dan detail kecil.",
+        "noText": "Jangan sertakan teks atau logo. Keduanya bisa terpotong dan mengganggu nama.",
+        "bright": "Pilih gambar terang dengan bentuk yang besar dan jelas. Lapisan gelap di atasnya menjaga nama tetap terbaca, tetapi membuat gambar gelap hampir hitam."
       }
     }
   }

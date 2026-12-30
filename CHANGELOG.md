@@ -12,23 +12,27 @@ The project uses one version for the whole repository (API and web).
 - Domain frameworks now do something. When you start an AI review of your own manuscript you can pick one of your frameworks, and the Domain Expert agent checks the paper against its criteria. Before, frameworks could be written but no review ever used them.
 - The publisher portal can have a cover photo behind the publisher's name, like the Cover template on journal sites. Upload one under Settings → Publisher portal: landscape PNG, JPEG or WebP, up to 5 MB. Without one the portal looks the same as before.
 - Bahasa Indonesia now comes with the app. A new install has it ready to choose under Settings → Interface language, and each deploy updates an installed pack that is older than the one in the release. English stays the default. A pack you remove stays removed.
+- Journal pages now show the publisher in the footer: "Published by" and the logo from Settings → Publisher portal, linked to the portal. Without a logo it shows the name. It replaces the © line, which stays only on journals whose own settings name a different publisher.
+- The footer of every journal page now shows the journal's license, with a link to its text, once one is set in the journal's settings.
 
 ### Changed
 
 - Uploaded logos are larger on computers, up to 320 × 80 px instead of 192 × 48, on the publisher portal and on journal sites. On phones the portal's logo is a little larger too.
 - On a publisher portal with a cover photo, the "About" text now sits below the photo instead of on top of it, so it stays readable whatever the picture. The name stays on the photo.
 - Sharing a link to the publisher portal now shows its cover photo, and a description cut to 160 characters.
+- The publisher portal's journal list shows each logo in a wide box instead of a small square, so a 4:1 logo can be read. On phones the logo sits above the journal's name.
 - On the publisher portal, each journal has an arrow and changes colour under the mouse, and the contact links in the footer are larger.
+- Journal specs has a button (a globe) that opens each journal's Public site page, where its logo, cover and look are set. Before, you had to open another page of the journal first.
 - Emails now use your `MAIL_FROM_NAME` in their subjects and text, not only as the sender's name. Before, they always said "Aksara Core Network".
 - A journal's home page and the publisher portal no longer show the name twice at the top. Without a logo, the header now shows a small letter mark, and the name appears once, below it. Other journal pages keep the name in the header.
-- The logo and cover photo settings, for journals and for the publisher portal, now say which size works best: 800 × 200 px (4:1) for a logo and 2400 × 800 px (3:1) for a cover.
+- The logo and cover photo settings, for journals and for the publisher portal, now say which size works best: 800 × 200 px (4:1) for a logo and 2400 × 800 px (3:1) for a cover. Short tips under each upload say what else makes a good picture, such as which part of a cover shows on every screen.
 - Browser tabs now show your install's own domain (`DOMAIN`), such as `journals.example.org`, instead of "Aksara Core Network — AI-Native Journal Management". Shared links use it too. Journal pages and the publisher portal keep their own names.
 - Each of the six AI review agents (scope, methodology, writing, compliance, domain expert and summary) now follows its own instructions. Before, all six were sent the same general reviewer instructions, so their comments overlapped. Expect reviews to read differently from earlier ones.
 - An AI review that hits a temporary error is tried again quietly. It shows as failed only after the last attempt. Before, it showed "failed" and then started again.
 - The reviewer pool screens, API error messages, and Bahasa Indonesia language pack now call the reviewer network "Aksara Review" instead of "ARN". Keys (starting with `arnk_`), webhook headers, and environment variables keep their existing names.
 - Subtle motion and transitions across the web app: press feedback on buttons, staggered reveals on dashboard lists, demo role cards, and landing page grids, pop-in animation on the notification menu, trigger-anchored confirmation dialogs, and smoother sidebar and progress bar transitions. All motion turns off when `prefers-reduced-motion` is set.
 - A public demo can now run with the reviewer pool on. The sample journal's connection to the reviewer network comes from three new settings (`DEMO_ARN_BASE_URL`, `DEMO_ARN_KEY`, `DEMO_ARN_WEBHOOK_SECRET`) and is written on every deploy and nightly reset. On a demo, nobody can change ARN's address or connect or disconnect a journal. Before, the API refused to start with demo mode and the reviewer pool both on.
-- The Bahasa Indonesia language pack (`language-packs/id.json`, now version 1.1.3) covers every screen again: free jobs and the manuscript's language in the reviewer pool, the publisher portal, and the new History and Activity wording.
+- The Bahasa Indonesia language pack (`language-packs/id.json`, now version 1.1.4) covers every screen again: free jobs and the manuscript's language in the reviewer pool, the publisher portal, and the new History and Activity wording.
 - The dashboard menu has a new "My AI tools" section for everyone: Knowledge base, Domain frameworks and AI providers. These hold each user's own documents, review criteria and API keys. The "Configure" section, with Journal specs, now shows only to platform admins and journal staff, so authors and reviewers no longer see it.
 - The knowledge base has its own page (Dashboard → My AI tools → Knowledge base) instead of a tab in Journal specs.
 - Public pages and PDFs load faster on installs behind Dokploy or a Cloudflare tunnel. The web app now calls the API inside the Docker network, and with the new `STORAGE_INTERNAL_ENDPOINT` setting the API and worker read and write files the same way, instead of going out to the internet and back.
@@ -40,6 +44,8 @@ The project uses one version for the whole repository (API and web).
 
 ### Fixed
 
+- The Aksara Core Network logo in the footer of journal sites now opens https://aksara.science, as it does on the publisher portal. Before, it opened the install's own home page.
+- On phones, all of a journal's buttons on Journal specs can be reached. Before, the last ones ran off the edge of the screen.
 - The footer of the publisher portal and of journal sites stays at the bottom of the window on short pages. Before, it floated in the middle with empty space below it.
 - Uploaded logos can be read in dark mode, on public pages and in the settings previews: they now sit on a white plate. Before, a dark logo almost disappeared into the dark page.
 - A language pack you just installed can be chosen under Settings → Interface language straight away. Before, the list could go on saying no other languages were installed for up to five minutes, even after reloading the page.

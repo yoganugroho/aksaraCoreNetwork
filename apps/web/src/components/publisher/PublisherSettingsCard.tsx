@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { apiErrorMessage, publisherApi, type HomePage, type Publisher, type PublisherImage } from '@/lib/api';
 import { fieldErrors } from '@/lib/journal-settings';
 import { HEX_RE } from '@/components/journal-site/accent';
+import ImageTips from '@/components/journal-site/ImageTips';
 import SiteImage from '@/components/journal-site/SiteImage';
 
 type Draft = {
@@ -168,6 +169,7 @@ export default function PublisherSettingsCard() {
         </div>
       </div>
       <p id={`publisher-${name}-help`} className="mt-1 text-xs text-text-subtle">{t(`${name}Help`)}</p>
+      <ImageTips kind={name === 'cover' ? 'COVER' : 'LOGO'} />
     </div>
   );
 

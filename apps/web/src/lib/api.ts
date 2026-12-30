@@ -618,6 +618,8 @@ export interface PublicJournal {
   indexers: PublicIndexer[];
   custom_domain: string | null;
   has_issues: boolean;
+  /** The install's publisher; null when it has no name or the journal names another. */
+  published_by: Pick<Publisher, 'home_page' | 'logo'> & { name: string } | null;
   /** APC prices and how to pay; null when the journal hasn't set them. */
   apc: import('./apc').ApcSettings | null;
 }
