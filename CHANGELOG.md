@@ -11,6 +11,8 @@ The project uses one version for the whole repository (API and web).
 - One server can now run more than one copy of the platform: give each further Dokploy stack its own `STACK_NAME`, which renames its web and API containers and its internal network. Existing installs need no change.
 - Domain frameworks now do something. When you start an AI review of your own manuscript you can pick one of your frameworks, and the Domain Expert agent checks the paper against its criteria. Before, frameworks could be written but no review ever used them.
 - The publisher portal can have a cover photo behind the publisher's name, like the Cover template on journal sites. Upload one under Settings → Publisher portal: landscape PNG, JPEG or WebP, up to 5 MB. Without one the portal looks the same as before.
+- The publisher portal can show the publisher's office address in its footer, below the © line. Fill it in under Settings → Publisher portal. Left empty, nothing shows.
+- The publisher portal can show a WhatsApp button in its footer, next to the contact email. Enter the number with its country code, or paste a `wa.me` link, under Settings → Publisher portal.
 - Bahasa Indonesia now comes with the app. A new install has it ready to choose under Settings → Interface language, and each deploy updates an installed pack that is older than the one in the release. English stays the default. A pack you remove stays removed.
 - Journal pages now show the publisher in the footer: "Published by" and the logo from Settings → Publisher portal, linked to the portal. Without a logo it shows the name. It replaces the © line, which stays only on journals whose own settings name a different publisher.
 - The footer of every journal page now shows the journal's license, with a link to its text, once one is set in the journal's settings.
@@ -21,6 +23,7 @@ The project uses one version for the whole repository (API and web).
 - On a publisher portal with a cover photo, the "About" text now sits below the photo instead of on top of it, so it stays readable whatever the picture. The name stays on the photo.
 - Sharing a link to the publisher portal now shows its cover photo, and a description cut to 160 characters.
 - The publisher portal's journal list shows each logo in a wide box instead of a small square, so a 4:1 logo can be read. On phones the logo sits above the journal's name.
+- The publisher portal's footer is on one line on computers, like the footer of journal pages: the © line, the contact links, and the Aksara logo. It leaves out the website when that is the portal's own address. Links in both footers are underlined, and their text is the same size.
 - On the publisher portal, each journal has an arrow and changes colour under the mouse, and the contact links in the footer are larger.
 - Journal specs has a button (a globe) that opens each journal's Public site page, where its logo, cover and look are set. Before, you had to open another page of the journal first.
 - In a journal's description, scope and author guidelines, lines that start with `- ` or `1. ` now show as an indented list on the public page. Before, they showed as plain text.
@@ -34,7 +37,7 @@ The project uses one version for the whole repository (API and web).
 - The reviewer pool screens, API error messages, and Bahasa Indonesia language pack now call the reviewer network "Aksara Review" instead of "ARN". Keys (starting with `arnk_`), webhook headers, and environment variables keep their existing names.
 - Subtle motion and transitions across the web app: press feedback on buttons, staggered reveals on dashboard lists, demo role cards, and landing page grids, pop-in animation on the notification menu, trigger-anchored confirmation dialogs, and smoother sidebar and progress bar transitions. All motion turns off when `prefers-reduced-motion` is set.
 - A public demo can now run with the reviewer pool on. The sample journal's connection to the reviewer network comes from three new settings (`DEMO_ARN_BASE_URL`, `DEMO_ARN_KEY`, `DEMO_ARN_WEBHOOK_SECRET`) and is written on every deploy and nightly reset. On a demo, nobody can change ARN's address or connect or disconnect a journal. Before, the API refused to start with demo mode and the reviewer pool both on.
-- The Bahasa Indonesia language pack (`language-packs/id.json`, now version 1.1.5) covers every screen again: free jobs and the manuscript's language in the reviewer pool, the publisher portal, and the new History and Activity wording.
+- The Bahasa Indonesia language pack (`language-packs/id.json`, now version 1.1.6) covers every screen again: free jobs and the manuscript's language in the reviewer pool, the publisher portal, and the new History and Activity wording.
 - The dashboard menu has a new "My AI tools" section for everyone: Knowledge base, Domain frameworks and AI providers. These hold each user's own documents, review criteria and API keys. The "Configure" section, with Journal specs, now shows only to platform admins and journal staff, so authors and reviewers no longer see it.
 - The knowledge base has its own page (Dashboard → My AI tools → Knowledge base) instead of a tab in Journal specs.
 - Public pages and PDFs load faster on installs behind Dokploy or a Cloudflare tunnel. The web app now calls the API inside the Docker network, and with the new `STORAGE_INTERNAL_ENDPOINT` setting the API and worker read and write files the same way, instead of going out to the internet and back.
@@ -75,7 +78,7 @@ The project uses one version for the whole repository (API and web).
 
 - New `mail_settings` table: one row, only once a site admin saves a mail server in the app.
 - New `queued_tasks` table: work waiting to be sent to the background worker, with its details encrypted. Rows are deleted once sent, so it is normally empty.
-- `publisher_profile` gains four columns for the cover photo: `cover_id`, `cover_media_type`, `cover_width` and `cover_height`.
+- `publisher_profile` gains four columns for the cover photo: `cover_id`, `cover_media_type`, `cover_width` and `cover_height`. It also gains `address` and `whatsapp`.
 
 ### Upgrade notes
 

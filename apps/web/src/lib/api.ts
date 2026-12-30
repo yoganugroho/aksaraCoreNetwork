@@ -714,6 +714,9 @@ export interface Publisher {
   about: string | null;
   contact_email: string | null;
   website_url: string | null;
+  address: string | null;
+  /** Digits with the country code, for a wa.me link. */
+  whatsapp: string | null;
   accent: string | null;
   home_page: HomePage;
   logo: PublicImage | null;

@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 export default function PoweredBy() {
   const t = useTranslations('site');
   return (
-    <p className="flex items-center gap-2">
+    <p className="flex items-center gap-2 whitespace-nowrap">
       <span>{t('poweredBy')}</span>
       <a href="https://aksara.science" className="inline-flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {/* eslint-disable-next-line @next/next/no-img-element -- small static files; next/image adds nothing here */}

@@ -1,6 +1,7 @@
 """
 The publisher behind this install: one row with the details its public
-portal shows (name, about, logo, cover, contact, accent) and what `/` serves.
+portal shows (name, about, logo, cover, contact, address,
+WhatsApp, accent) and what `/` serves.
 """
 
 from __future__ import annotations
@@ -35,6 +36,9 @@ class PublisherProfile(Base):
     about: Mapped[str | None] = mapped_column(Text, nullable=True)
     contact_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     website_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    address: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Digits with the country code, as wa.me takes them
+    whatsapp: Mapped[str | None] = mapped_column(String(20), nullable=True)
     accent: Mapped[str | None] = mapped_column(String(7), nullable=True)
     home_page: Mapped[HomePage] = mapped_column(
         Enum(HomePage, native_enum=False, length=10),

@@ -2,7 +2,7 @@
   "format": 1,
   "locale": "id",
   "name": "Bahasa Indonesia",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "for_app": "1.1.x",
   "messages": {
     "auth": {
@@ -3153,6 +3153,10 @@
         "contactEmail": "Email kontak",
         "websiteUrl": "Situs web",
         "websiteHelp": "Alamat lengkap, misalnya https://press.example.org",
+        "address": "Alamat",
+        "addressHelp": "Alamat kantor penerbit, ditampilkan di bagian bawah portal. Pergantian baris dipertahankan. Kosongkan jika tidak ingin menampilkannya.",
+        "whatsapp": "Nomor WhatsApp",
+        "whatsappHelp": "Ketik nomor dengan kode negara, misalnya +62 812 3456 7890, atau tempel tautan seperti https://wa.me/6281234567890. Ditampilkan untuk semua orang sebagai tombol WhatsApp di bagian bawah portal.",
         "accent": "Warna aksen",
         "accentHelp": "Dipakai untuk tautan dan tombol. Harus cukup gelap agar terbaca di halaman terang (4.5:1).",
         "accentClear": "Gunakan warna bawaan",

@@ -13,6 +13,8 @@ type Draft = {
   about: string;
   contact_email: string;
   website_url: string;
+  address: string;
+  whatsapp: string;
   accent: string;
   home_page: HomePage;
 };
@@ -25,6 +27,8 @@ function toDraft(p: Publisher): Draft {
     about: p.about ?? '',
     contact_email: p.contact_email ?? '',
     website_url: p.website_url ?? '',
+    address: p.address ?? '',
+    whatsapp: p.whatsapp ? `+${p.whatsapp}` : '',
     accent: p.accent ?? '',
     home_page: p.home_page,
   };
@@ -207,6 +211,21 @@ export default function PublisherSettingsCard() {
         <div className="grid gap-4 sm:grid-cols-2">
           {field('contact_email', t('contactEmail'), 'email')}
           {field('website_url', t('websiteUrl'), 'url', t('websiteHelp'))}
+          {field('whatsapp', t('whatsapp'), 'tel', t('whatsappHelp'))}
+          <div>
+            <label htmlFor="publisher-address" className="label-base">{t('address')}</label>
+            <textarea
+              id="publisher-address"
+              rows={3}
+              maxLength={500}
+              className="input-base w-full"
+              value={draft.address}
+              onChange={(e) => set({ address: e.target.value })}
+              aria-invalid={errors.address ? true : undefined}
+              aria-describedby="publisher-address-help"
+            />
+            <p id="publisher-address-help" className="mt-1 text-xs text-text-subtle">{errors.address ?? t('addressHelp')}</p>
+          </div>
         </div>
 
         <div>

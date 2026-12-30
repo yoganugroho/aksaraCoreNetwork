@@ -173,6 +173,7 @@ async def test_save_and_read_back(client):
             "about": "A society press.",
             "contact_email": "office@eco.example.org",
             "website_url": "https://eco.example.org",
+            "address": " Jl. Merdeka 1\nBanda Aceh 23111 ",
             "accent": "#1E3A5F",
             "home_page": "PORTAL",
         },
@@ -184,6 +185,7 @@ async def test_save_and_read_back(client):
         "#1e3a5f",
         "PORTAL",
     )
+    assert body["address"] == "Jl. Merdeka 1\nBanda Aceh 23111"
     # Only the fields sent change; an empty string clears
     await client.patch("/admin/publisher", json={"about": ""})
     body = (await client.get("/admin/publisher")).json()
@@ -194,6 +196,28 @@ async def test_save_and_read_back(client):
     )
 
 
+@pytest.mark.parametrize(
+    "typed, kept",
+    [
+        ("+62 812-3456-7890", "6281234567890"),
+        ("0062 (812) 3456 7890", "6281234567890"),
+        ("https://wa.me/6281234567890", "6281234567890"),
+        ("\u202a+62 812\u20113456\u20117890\u202c", "6281234567890"),  # from a phone
+        ("", None),
+        ("0812 3456 7890", 422),  # no country code
+        ("https://wa.me/message/ABC123", 422),
+        ("+62 812 3456 7890 ext 4", 422),
+        ("+62 812", 422),
+    ],
+)
+async def test_whatsapp_is_kept_as_wa_me_takes_it(client, typed, kept):
+    r = await client.patch("/admin/publisher", json={"whatsapp": typed})
+    if kept == 422:
+        assert (r.status_code, _fields(r)) == (422, {"whatsapp"})
+    else:
+        assert (await client.get("/public/publisher")).json()["whatsapp"] == kept
+
+
 async def test_invalid_fields(client):
     r = await client.patch(
         "/admin/publisher",
@@ -201,11 +225,18 @@ async def test_invalid_fields(client):
             "accent": "#eeeeee",
             "contact_email": "not-an-email",
             "website_url": "javascript:alert(1)",
+            "address": "x" * 501,
             "home_page": None,
         },
     )
     assert r.status_code == 422
-    assert _fields(r) == {"accent", "contact_email", "website_url", "home_page"}
+    assert _fields(r) == {
+        "accent",
+        "address",
+        "contact_email",
+        "website_url",
+        "home_page",
+    }
 
 
 async def test_logo_replaces_the_old_one(client, store):

@@ -30,6 +30,8 @@ class PublisherRead(BaseModel):
     about: str | None
     contact_email: str | None
     website_url: str | None
+    address: str | None
+    whatsapp: str | None  # digits with the country code, for wa.me
     accent: str | None
     home_page: HomePage
     logo: PublicImage | None
@@ -49,5 +51,7 @@ class PublisherUpdate(BaseModel):
     about: str | None = None
     contact_email: str | None = None
     website_url: str | None = None
+    address: str | None = None
+    whatsapp: str | None = None
     accent: str | None = None
     home_page: HomePage | None = None

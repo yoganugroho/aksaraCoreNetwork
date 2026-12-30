@@ -6,6 +6,7 @@ portal shows no branding and `/` keeps the Aksara page.
 from __future__ import annotations
 
 import io
+import re
 import uuid
 from collections.abc import Callable, Mapping
 from typing import Any, Literal
@@ -80,6 +81,19 @@ def _website(v: Any) -> str | None:
     return v
 
 
+def _whatsapp(v: Any) -> str | None:
+    """A phone number or wa.me link, kept as the digits wa.me takes."""
+    v = _text(100)(v)
+    if v is None:
+        return None
+    number = re.sub(r"^(https?://)?wa\.me/", "", v)
+    # Numbers copied from a phone carry spaces, dashes and invisible marks
+    digits = re.sub(r"^(\+|00)", "", re.sub(r"[^0-9+]", "", number))
+    if re.search(r"[A-Za-z]", number) or not re.fullmatch(r"[1-9][0-9]{7,14}", digits):
+        raise ValueError("Use the country code, like +62 812 3456 7890")
+    return digits
+
+
 def _accent(v: Any) -> str | None:
     return check_accent(v) if v else None
 
@@ -97,6 +111,8 @@ _FIELDS: dict[str, tuple[Callable[[Any], Any], bool]] = {
     "about": (_text(2000), True),
     "contact_email": (_email, True),
     "website_url": (_website, True),
+    "address": (_text(500), True),
+    "whatsapp": (_whatsapp, True),
     "accent": (_accent, True),
     "home_page": (_home_page, False),
 }
@@ -126,6 +142,8 @@ def _read(p: PublisherProfile | None) -> PublisherRead:
         about=p.about if p else None,
         contact_email=p.contact_email if p else None,
         website_url=p.website_url if p else None,
+        address=p.address if p else None,
+        whatsapp=p.whatsapp if p else None,
         accent=p.accent if p else None,
         home_page=p.home_page if p else HomePage.MARKETING,
         logo=_image(p, "logo"),
